@@ -93,10 +93,10 @@ def test_an_endpoint_rejects_a_parameter_another_endpoint_owns(client, path, par
 
 def test_the_error_names_what_is_supported(client):
     """So the caller can fix the request from the response alone."""
-    response = client.get("/insights/property-mix", params={"zone": "New Cairo"})
+    response = client.get("/insights/property-mix", params={"developer": "Palm Hills"})
 
     body = response.json()
-    assert body["supported"] == ["dedup", "source"]
+    assert body["supported"] == ["dedup", "source", "zone"]
     assert "/insights/property-mix" in body["detail"]
 
 

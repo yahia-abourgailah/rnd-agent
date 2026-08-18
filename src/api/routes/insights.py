@@ -125,6 +125,7 @@ def market_share(
 @router.get("/zones", response_model=ZonesResponse)
 def zones(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
@@ -150,8 +151,9 @@ def zones(
         .group_by(canonical_area_name(), canonical_area_city())
         .order_by(func.count(Project.id).desc()),
         source,
-        None,
+        zone,
         dedup,
+        areas_joined=True,
     ).limit(limit)
 
     results = [
@@ -175,6 +177,7 @@ def zones(
             "zones",
             source,
             dedup,
+            zone=zone,
             # The area join is inner, so a project filed under no area is in no
             # zone row at all.
             included_where=Project.area_id.isnot(None),
@@ -191,6 +194,7 @@ _PRICE_BRACKETS = ["under 5M", "5M–10M", "10M–20M", "20M–50M", "50M+"]
 @router.get("/price-distribution", response_model=PriceDistributionResponse)
 def price_distribution(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     session: Session = Depends(get_session),
 ) -> PriceDistributionResponse:
@@ -207,7 +211,7 @@ def price_distribution(
         .where(Project.min_price.isnot(None))
         .group_by(bracket),
         source,
-        None,
+        zone,
         dedup,
     )
     counts = dict(session.execute(stmt).all())
@@ -226,6 +230,7 @@ def price_distribution(
             "price-distribution",
             source,
             dedup,
+            zone=zone,
             included_where=Project.min_price.isnot(None),
             reason="no published price",
         ),
@@ -238,11 +243,12 @@ def price_distribution(
 @router.get("/property-mix", response_model=PropertyMixResponse)
 def property_mix(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     session: Session = Depends(get_session),
 ) -> PropertyMixResponse:
     """Project counts by property type (a project can offer several)."""
-    base = _scoped(select(func.unnest(Project.property_types).label("ptype")), source, None, dedup)
+    base = _scoped(select(func.unnest(Project.property_types).label("ptype")), source, zone, dedup)
     sub = base.subquery()
     stmt = (
         select(sub.c.ptype, func.count().label("n"))
@@ -260,6 +266,7 @@ def property_mix(
             "property-mix",
             source,
             dedup,
+            zone=zone,
             # Counted in projects, not in (project, type) pairs: the row counts
             # below deliberately sum to more than this, and mixing the two units
             # in one envelope would make coverage read above 100%.
@@ -274,6 +281,7 @@ def property_mix(
 @router.get("/delivery-pipeline", response_model=DeliveryPipelineResponse)
 def delivery_pipeline(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     session: Session = Depends(get_session),
 ) -> DeliveryPipelineResponse:
@@ -285,7 +293,7 @@ def delivery_pipeline(
         .group_by(year)
         .order_by(year),
         source,
-        None,
+        zone,
         dedup,
     )
     results = [DeliveryYearRow(year=y, projects=n) for y, n in session.execute(stmt).all()]
@@ -295,6 +303,7 @@ def delivery_pipeline(
             "delivery-pipeline",
             source,
             dedup,
+            zone=zone,
             # Only nulls are excluded: a CHECK constraint already guarantees any
             # non-null delivery_date is exactly a four-digit year.
             included_where=Project.delivery_date.isnot(None),
@@ -313,6 +322,7 @@ def _norm(value: float, low: float, high: float) -> float:
 @router.get("/whitespace", response_model=WhitespaceResponse)
 def whitespace(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     min_projects: int = Query(5, ge=1, description="Ignore thinly-covered zones"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     limit: int = Query(15, ge=1, le=100),
@@ -335,8 +345,9 @@ def whitespace(
         .group_by(canonical_area_name(), canonical_area_city())
         .having(func.count(Project.id) >= min_projects),
         source,
-        None,
+        zone,
         dedup,
+        areas_joined=True,
     )
     rows = session.execute(stmt).all()
     scored_projects = sum(row.projects for row in rows)
@@ -345,6 +356,7 @@ def whitespace(
         "whitespace",
         source,
         dedup,
+        zone=zone,
         included=scored_projects,
         reason=f"zone has fewer than {min_projects} projects, or no area",
     )
@@ -409,6 +421,7 @@ def _installment_years():
 @router.get("/payment-terms", response_model=PaymentTermsResponse)
 def payment_terms(
     source: str | None = Query(None, description="Filter by source name"),
+    zone: str | None = Query(None, description="Filter by area/zone name"),
     min_projects: int = Query(3, ge=1, description="Ignore developers with few priced projects"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     limit: int = Query(20, ge=1, le=100),
@@ -432,7 +445,7 @@ def payment_terms(
         .having(func.count(Project.id) >= min_projects)
         .order_by(func.avg(down_payment).asc()),
         source,
-        None,
+        zone,
         dedup,
     ).limit(limit)
 
@@ -449,7 +462,7 @@ def payment_terms(
     market = _scoped(
         select(func.avg(down_payment), func.avg(years)).where(down_payment.isnot(None)),
         source,
-        None,
+        zone,
         dedup,
     )
     mdp, myr = session.execute(market).one()
@@ -459,6 +472,7 @@ def payment_terms(
             "payment-terms",
             source,
             dedup,
+            zone=zone,
             # Terms live in the raw source payload and most projects publish
             # none, so this is the narrowest denominator of the seven.
             included_where=down_payment.isnot(None),
