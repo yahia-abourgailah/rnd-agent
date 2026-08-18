@@ -8,6 +8,9 @@ these — **we own the data + API, you own the screens.**
 > [`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md) — where the API key
 > lives, TypeScript types, error handling, and per-screen recipes. This file is
 > the endpoint-by-endpoint reference to come back to.
+>
+> Need to know how a number is calculated, or what it excludes? See
+> [`INSIGHTS_EQUATIONS.md`](INSIGHTS_EQUATIONS.md).
 
 ## Running it
 

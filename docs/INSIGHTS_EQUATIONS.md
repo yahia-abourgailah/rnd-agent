@@ -1,0 +1,310 @@
+# Insights API — the equations
+
+Seven aggregate views over the competitor catalogue. Each one answers a single
+question, and each answer is a calculation. This documents what those
+calculations are, and where each one stops being trustworthy.
+
+| | |
+|---|---|
+| **Base path** | `/insights` |
+| **Auth** | `X-API-Key` on every route |
+| **Currency** | EGP |
+| **Sources** | Nawy, Property Finder |
+
+Source of truth: `src/api/insights.py` and `src/api/queries.py`.
+
+---
+
+## Every endpoint starts from the same set
+
+Before any endpoint does its own arithmetic, it narrows the catalogue to a
+working set. Three filters, applied identically everywhere, so two endpoints
+cannot quietly disagree about what "the market" means.
+
+```
+S = { p ∈ Projects :  p.canonical_id = NULL
+                    ∧ p.source = s
+                    ∧ canonical(p.area) = z }
+```
+
+The `source` and `zone` terms drop out when the caller omits them.
+
+`canonical_id = NULL` is the deduplication: a project both sources list has one
+canonical row and one duplicate pointing at it, and only the canonical row
+survives. Pass `dedup=false` to remove that term and get raw per-source rows.
+
+**Only `/market-share` accepts `zone`.** The other six pass it as null
+internally, so a `?zone=` on them is ignored rather than applied — a silent
+no-op worth knowing before wiring a zone filter to the whole dashboard.
+
+Zones resolve through the canonical area, so Nawy's "New Cairo" and Property
+Finder's "New Cairo City" are one place. A filter accepts either spelling.
+
+---
+
+## `GET /insights/market-share`
+
+**Answers:** which developers dominate, measured by how many projects they hold.
+
+```
+share_d = 100 × | { p ∈ S : p.developer = d } | ÷ | S |
+```
+
+Rounded to two decimals. The denominator is the *scoped* total, so filtering by
+zone gives share within that zone — not a national figure shown next to a zone
+name.
+
+Developers are deduplicated across sources first, and projects repointed to the
+canonical developer, so a company listed under two spellings counts once with
+its projects pooled.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
+| `dedup` | `true` | Count unique projects, not per-source rows |
+| `limit` | `15` | Top N developers, 1–100 |
+
+```json
+{ "total_projects": 2666, "developer_count": 652,
+  "results": [ { "developer": "Palm Hills Developments",
+                 "projects": 83, "market_share_pct": 3.29 } ] }
+```
+
+> **What it can't tell you.** Share by project count, not by value. A developer
+> with 80 small compounds outranks one with 5 megaprojects. There is no
+> weighting by units, floor area or revenue — this measures *presence*, not
+> market size.
+
+---
+
+## `GET /insights/zones`
+
+**Answers:** what each zone looks like — how busy, how contested, how expensive.
+
+```
+projects_z   = | S_z |
+developers_z = | distinct p.developer |
+launches_z   = | { p ∈ S_z : p.is_launch } |
+median_z     = P50( p.min_price )        (alongside min and max of the same column)
+```
+
+Grouped by canonical zone name, ordered by project count descending. Prices
+round to whole EGP.
+
+The four columns map onto four different questions: **activity** (projects),
+**competition** (distinct developers), **momentum** (launches), and **price
+band** (min–median–max).
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `dedup` | `true` | Count unique projects |
+| `limit` | `20` | Busiest N zones, 1–100 |
+
+```json
+{ "zone": "New Cairo", "city": null, "projects": 523,
+  "developers": 202, "launches": 102,
+  "min_price": 1826365, "median_price": 10284000, "max_price": 356660000 }
+```
+
+> **What it can't tell you.** The median is over project *starting* prices, not
+> over units. Each project contributes one number — its cheapest listed unit —
+> so the median describes entry points, not what a typical home in that zone
+> costs.
+>
+> `city` is frequently `null`: the canonical row's value wins even when empty,
+> deliberately. Falling back to a duplicate's city would split the zone back
+> into two rows, which is the bug this replaced.
+
+---
+
+## `GET /insights/price-distribution`
+
+**Answers:** how the market splits across five fixed price bands.
+
+```
+bracket(p) = under 5M | 5M–10M | 10M–20M | 20M–50M | 50M+
+
+pct_b = 100 × n_b ÷ Σ_b n_b            where p.min_price is not null
+```
+
+Boundaries are fixed thresholds on `min_price`, evaluated in ascending order.
+All five brackets are always returned in the same order, including empty ones —
+so a histogram never reorders or loses a bar between calls.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `dedup` | `true` | Count unique projects |
+
+> **What it can't tell you.** Priced projects only — roughly 59% of the
+> catalogue. Projects with no published price are excluded entirely, so
+> `total_projects` here is far below the real count and every `pct` is a share
+> of that subset. Label the chart accordingly, or it reads as the whole market.
+
+---
+
+## `GET /insights/property-mix`
+
+**Answers:** what is actually being built — apartments, villas, chalets,
+townhouses.
+
+```
+n_t = | { (p, t) : p ∈ S, t ∈ p.property_types } |
+
+Σ_t n_t ≥ | S |        a project offering several types is counted in each
+```
+
+The array column is unnested into one row per (project, type) pair, then
+grouped. Empty type labels are dropped rather than bucketed as "unknown".
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `dedup` | `true` | Count unique projects |
+
+> **What it can't tell you.** The counts do not partition the catalogue — they
+> sum to more than the number of projects. Correct as a bar chart. Wrong as a
+> pie chart, where the slices imply shares of a whole that does not exist.
+
+---
+
+## `GET /insights/delivery-pipeline`
+
+**Answers:** when supply lands — projects counted by delivery year.
+
+```
+year(p) = substr( p.delivery_date, 1, 4 )     kept only when it matches ^[0-9]{4}
+
+n_y = | { p ∈ S : year(p) = y } |             ordered ascending by year
+```
+
+Delivery dates arrive as free text of varying shape, so the year is taken from
+the leading four characters and anything that isn't four digits is discarded.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `dedup` | `true` | Count unique projects |
+
+> **What it can't tell you.** About a third of projects publish no delivery
+> date, and non-numeric values are dropped on top of that. This is the shape of
+> the pipeline, not a census of it.
+>
+> Years come back as strings, and the range can have gaps. Don't assume a
+> contiguous axis — fill missing years client-side if the chart needs them.
+
+---
+
+## `GET /insights/whitespace`
+
+**Answers:** zones where prices hold up and few developers are competing.
+
+The only endpoint that scores rather than counts. Everything else here reports a
+fact; this one takes a position, and the weighting below is a judgement call
+rather than a measurement.
+
+```
+norm(x) = (x − x_min) ÷ (x_max − x_min)       or 0.5 when the range is flat
+
+crowd_z = norm( developers_z )
+value_z = norm( median_price_z )
+
+score_z = 0.6 × (1 − crowd_z) + 0.4 × value_z
+
+competition = low     if crowd < 0.33
+              medium  if crowd < 0.66
+              high    otherwise
+```
+
+Competition is weighted 60% against price level's 40%, because whitespace is
+chiefly about open lanes and only secondarily about value. Zones with fewer than
+`min_projects` projects are excluded before any of this, so a zone with two
+listings cannot top the ranking on noise.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `min_projects` | `5` | Drop thinly-covered zones |
+| `dedup` | `true` | Count unique projects |
+| `limit` | `15` | Top N by score, 1–100 |
+
+```json
+{ "zone": "Ras El Hekma", "projects": 180, "developers": 41,
+  "median_price": 12400000, "competition": "low",
+  "opportunity_score": 0.72 }
+```
+
+> **What it can't tell you.** The score and the label are relative to the zones
+> in that one response. Normalisation runs across the returned rows only. If
+> every zone in the result has 150+ developers, the least crowded of them is
+> still labelled `low`. Change `min_projects`, `limit` or `source` and the same
+> zone shifts band without a single project changing. It is a within-response
+> ranking, not a rating — don't chart it over time.
+>
+> There is no demand signal in it. The score cannot distinguish "nobody has
+> built here yet" from "nobody builds here because nobody wants to". Real
+> whitespace needs absorption velocity, which needs snapshot history still being
+> accumulated. Show `developers` and `projects` next to the label: those are
+> absolute facts, and the label is not.
+
+---
+
+## `GET /insights/payment-terms`
+
+**Answers:** how aggressively each developer is financing — the benchmark a
+sales team argues against.
+
+```
+dp(p) = COALESCE( raw.developerPlan.downPaymentPercentage,
+                  raw.downPaymentPercentage )
+
+avg_dp_d   = mean( dp(p) )    over p with dp ≠ null, having count ≥ min_projects
+market_avg = mean( dp(p) )    across the whole scoped set, for comparison
+```
+
+The two `COALESCE` branches exist because the sources disagree on shape: Nawy
+nests the figure under `developerPlan`, Property Finder puts it at the top
+level. Results are ordered **easiest first** — lowest down payment at the top.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `source` | — | Restrict to one source |
+| `min_projects` | `3` | Drop developers with too few priced projects |
+| `dedup` | `true` | Count unique projects |
+| `limit` | `20` | First N developers, 1–100 |
+
+> **What it can't tell you.** Only Nawy publishes installment years. For a
+> developer seen only on Property Finder, `avg_installment_years` is `null` —
+> missing data, not a zero-year plan. Rendering it as 0 turns absent information
+> into a claim.
+>
+> Only projects that publish terms are counted, so a developer's `projects` here
+> is lower than the same developer's count in `/market-share`. The two numbers
+> are both right and will not reconcile.
+
+---
+
+## The thing to watch across all seven
+
+Three of these endpoints quietly narrow their denominator:
+**price-distribution** to projects with a price, **delivery-pipeline** to those
+with a parseable date, **payment-terms** to those publishing terms. Each is
+correct on its own. Placed side by side on one dashboard, they imply a
+consistency that isn't there — three charts about "the market" describing three
+different subsets of it.
+
+`GET /monitoring/quality` reports the live coverage per field. Surfacing it
+somewhere is the cheapest way to stop a 59% subset being read as the whole
+picture.
+
+And every figure here moves only when collection runs. Nothing schedules that
+yet, so the numbers are as fresh as the last manual run — not as fresh as the
+page they appear on.
+
+---
+
+Related: [`DASHBOARD_API.md`](DASHBOARD_API.md) for the endpoint-by-endpoint
+reference, [`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md) for auth, types
+and per-screen recipes.
