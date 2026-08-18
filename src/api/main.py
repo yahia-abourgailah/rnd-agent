@@ -2,11 +2,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from api.routes import chat, feedback, health, insights, launches, monitoring, projects
 from api.security import require_api_key
+from api.strict_params import UnsupportedParameter, reject_unknown_params
 from chatbot_agent.checkpointer import conversation_checkpointer
 from chatbot_agent.graph import build_graph
 
@@ -43,14 +45,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# /health stays open (liveness/monitoring). Everything that returns data is
-# gated behind the API key.
-_auth = [Depends(require_api_key)]
+@app.exception_handler(UnsupportedParameter)
+def unsupported_parameter(request: Request, exc: UnsupportedParameter) -> JSONResponse:
+    """400 rather than 422: the request is well-formed, it just asks for
+    something this endpoint does not offer."""
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={
+            "error": "unsupported_parameter",
+            "detail": f"{', '.join(exc.unknown)} is not supported on {exc.path}",
+            "supported": exc.supported,
+        },
+    )
+
+
+# /health stays open (liveness/monitoring), and takes no parameters to police.
+# Everything that returns data is gated behind the API key and rejects query
+# parameters it does not declare.
+_guards = [Depends(require_api_key), Depends(reject_unknown_params)]
 
 app.include_router(health.router)
-app.include_router(launches.router, dependencies=_auth)
-app.include_router(feedback.router, dependencies=_auth)
-app.include_router(insights.router, dependencies=_auth)
-app.include_router(monitoring.router, dependencies=_auth)
-app.include_router(chat.router, dependencies=_auth)
-app.include_router(projects.router, dependencies=_auth)
+app.include_router(launches.router, dependencies=_guards)
+app.include_router(feedback.router, dependencies=_guards)
+app.include_router(insights.router, dependencies=_guards)
+app.include_router(monitoring.router, dependencies=_guards)
+app.include_router(chat.router, dependencies=_guards)
+app.include_router(projects.router, dependencies=_guards)

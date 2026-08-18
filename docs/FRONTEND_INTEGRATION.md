@@ -256,12 +256,31 @@ for a developer, not an end user — log it, don't render it.
 
 | Status | Means | What the UI should do |
 |---|---|---|
+| `400` | A query parameter the endpoint does not support | Fix the request. The body names what *is* supported — see below. |
 | `401` | Missing or wrong API key | Not a user error. Alert your team — the deployment is misconfigured. |
 | `404` | No project with that id | "Project not found." |
 | `422` | Invalid parameter — bad `since`, malformed id, `min_price` above `max_price` | Fix the request. Surface as a form validation message. |
 | `500` | Our bug | Retry once, then show a generic failure. Tell us. |
 | `502` / `504` | `/chat` only — the assistant failed or gave up | See section 8. |
 | `503` | `/chat` only — the assistant is not loaded | Hide or disable the chat entry point. |
+
+### Unknown parameters are rejected
+
+An endpoint that does not declare a parameter now returns `400` rather than
+ignoring it. This is the one error whose body differs from `{"detail": ...}`,
+because it carries the fix:
+
+```json
+{ "error": "unsupported_parameter",
+  "detail": "zone is not supported on /insights/property-mix",
+  "supported": ["dedup", "source"] }
+```
+
+**Changed 2026-08-18.** Previously `?zone=New Cairo` on `/insights/property-mix`
+returned national figures with a `200` — a zone-filtered chart showing
+unfiltered data, with nothing to indicate it. If you have code sending `zone` to
+an endpoint that never supported it, that code was already broken and will now
+say so. Only `/market-share` and the catalogue routes take `zone`.
 
 A `503` on `/chat` does **not** mean the API is down. The chat agent is
 deliberately isolated: if it fails to start, every other endpoint keeps serving.
