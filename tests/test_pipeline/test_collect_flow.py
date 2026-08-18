@@ -48,7 +48,33 @@ def writes(monkeypatch):
             f"pipeline.flows.repo.{name}",
             lambda *a, _n=name, **k: recorded.append(_n) or {},
         )
+    # Reads the previous run's snapshots; stubbed so the flow tests need no
+    # database. Individual tests override it to stage a disappearance.
+    monkeypatch.setattr(
+        "pipeline.flows.repo.listed_project_source_ids", lambda source: set()
+    )
     return recorded
+
+
+@pytest.fixture
+def snapshots(monkeypatch, writes):
+    """The snapshots handed to save_availability, so delistings are inspectable."""
+    captured = []
+
+    def _capture(rows, project_map):
+        captured.extend(rows)
+        return len(rows)
+
+    monkeypatch.setattr("pipeline.flows.repo.save_availability", _capture)
+
+    def _previously_listed(*source_ids):
+        monkeypatch.setattr(
+            "pipeline.flows.repo.listed_project_source_ids",
+            lambda source: set(source_ids),
+        )
+        return captured
+
+    return _previously_listed
 
 
 @pytest.fixture
@@ -123,3 +149,36 @@ async def test_the_collector_sets_the_crawl_rate(register, writes):
     await collect_source("stub")
 
     assert built["kwargs"]["fetcher"].rate_limit_seconds == 7
+
+
+async def test_a_full_run_closes_out_projects_the_source_dropped(register, snapshots):
+    """The source listed 0-9 last time and 0-9 plus nothing new now, but 99 has
+    gone: it must get an is_listed=False row rather than simply no row."""
+    register(10)
+    captured = snapshots("3", "99")
+
+    await collect_source("stub")
+
+    delisted = [s for s in captured if not s.is_listed]
+    assert [s.project_source_id for s in delisted] == ["99"]
+
+
+async def test_a_limited_run_never_delists(register, snapshots):
+    """--limit collects an arbitrary slice, so everything it did not reach would
+    look withdrawn. Thousands of false delistings would be unrecoverable."""
+    register(10)
+    captured = snapshots("3", "99")
+
+    await collect_source("stub", limit=5)
+
+    assert [s for s in captured if not s.is_listed] == []
+
+
+async def test_a_run_below_the_floor_delists_nothing(register, snapshots):
+    """A truncated scrape looks exactly like a mass withdrawal."""
+    register(2)
+    captured = snapshots("3", "99")
+
+    await collect_source("stub")
+
+    assert captured == []

@@ -54,3 +54,26 @@ def _hour(cron: str) -> int:
 
 def _is_daily(cron: str) -> bool:
     return "*/" not in cron.split()[1]
+
+
+def test_every_spec_names_a_flow_the_scheduler_can_serve():
+    """A spec naming a flow the server does not know would otherwise surface as
+    a crash at start-up on the server, or worse, a schedule that silently never
+    fires."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    from serve_flows import FLOWS
+
+    for spec in deployment_specs():
+        assert spec["flow"] in FLOWS, spec["name"]
+
+
+def test_the_timezone_is_stated_rather_than_inherited():
+    """The ordering between collection and dedup is the point of these crons; a
+    server defaulting to UTC would shift the dedup hour into the collection
+    window."""
+    from pipeline.deployments import TIMEZONE
+
+    assert TIMEZONE == "Africa/Cairo"

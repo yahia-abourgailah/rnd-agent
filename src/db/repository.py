@@ -355,12 +355,19 @@ def save_availability(
     A run stamps every snapshot with one timestamp, so a retry after a partial
     crash collides with uq_availability_source_project_run and is ignored rather
     than doubling the observation.
+
+    `project_map` covers what the run collected. Delisting snapshots are for
+    projects it did not collect, by definition, so anything missing from the map
+    is looked up by external_ref instead of being dropped.
     """
     smap = source_id_map()
     saved = 0
     with session_scope() as session:
         for snap in snapshots:
-            project_id = project_map.get(external_ref(snap.source, snap.project_source_id))
+            ref = external_ref(snap.source, snap.project_source_id)
+            project_id = project_map.get(ref) or session.scalar(
+                select(ProjectRow.id).where(ProjectRow.external_ref == ref)
+            )
             if project_id is None:
                 continue
             session.execute(
@@ -377,11 +384,47 @@ def save_availability(
                     price_per_sqm_max=snap.price_per_sqm_max,
                     unit_types=snap.unit_types,
                     delivery_range=snap.delivery_range,
+                    is_listed=snap.is_listed,
                 )
                 .on_conflict_do_nothing(constraint="uq_availability_source_project_run")
             )
             saved += 1
     return saved
+
+
+def listed_project_source_ids(source: str) -> set[str]:
+    """Source-side ids this source listed at their most recent snapshot.
+
+    Latest-snapshot rather than ever-seen: a project already recorded as
+    delisted must not be recorded again on every run afterwards, and one that
+    comes back gets a fresh listed snapshot that makes it eligible again.
+
+    Returns the source's own ids, stripped of the "source:" prefix, because that
+    is what a CollectionResult carries.
+    """
+    prefix = f"{source}:"
+    latest = (
+        select(
+            AvailabilityRow.project_id,
+            AvailabilityRow.is_listed,
+            func.row_number()
+            .over(
+                partition_by=AvailabilityRow.project_id,
+                order_by=AvailabilityRow.snapshot_at.desc(),
+            )
+            .label("recency"),
+        )
+        .join(SourceRow, SourceRow.id == AvailabilityRow.source_id)
+        .where(SourceRow.name == source)
+        .subquery()
+    )
+    with session_scope() as session:
+        refs = session.scalars(
+            select(ProjectRow.external_ref)
+            .join(latest, latest.c.project_id == ProjectRow.id)
+            .where(latest.c.recency == 1, latest.c.is_listed.is_(True))
+        ).all()
+    return {ref.removeprefix(prefix) for ref in refs}
 
 
 def all_developers() -> list[dict]:

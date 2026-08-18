@@ -6,7 +6,7 @@ from prefect import flow
 
 from collect.registry import get_collector_class
 from collect.report import RunReport, StopReason, evaluate
-from collect.snapshot import snapshots_for
+from collect.snapshot import delisted_snapshots, snapshots_for
 from db import repository as repo
 from dedup import matcher, resolver
 from dedup.normalize import normalize_area_name
@@ -115,7 +115,16 @@ async def collect_source(
     area_map = repo.upsert_areas(result.areas)
     project_map = repo.upsert_projects(result.projects, developer_map, area_map)
     repo.upsert_units(result.units, project_map)
-    repo.save_availability(snapshots_for(result), project_map)
+
+    snapshots = snapshots_for(result)
+    # Only a full run can tell absence from "not reached yet". A limited run
+    # collects an arbitrary slice, so treating what it missed as delisted would
+    # write thousands of false withdrawals.
+    if limit is None:
+        snapshots += delisted_snapshots(
+            repo.listed_project_source_ids(source_name), result
+        )
+    repo.save_availability(snapshots, project_map)
 
     logger.info(
         "collect source=%s stop_reason=complete counts=%s", source_name, report.counts

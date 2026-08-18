@@ -91,6 +91,33 @@ services:
       postgres:
         condition: service_healthy
 
+  # Holds the collection schedules and runs each flow when its cron fires.
+  # Without this container nothing collects: the cadences in
+  # pipeline/deployments.py are specs that something has to serve.
+  #
+  # Same worker image as the collector, for the same reason — Nawy's
+  # new-launches page needs chromium.
+  #
+  # State lives in the container's own ephemeral Prefect server, so run history
+  # does not survive a restart. The schedules do — they are re-declared from
+  # deployments.py at start-up. Point PREFECT_API_URL at a real Prefect server
+  # when run history becomes something anyone needs to look at.
+  scheduler:
+    build:
+      context: .
+      target: worker
+    command: ["python", "scripts/serve_flows.py"]
+    restart: unless-stopped
+    environment:
+      <<: *container_env
+      DO_NOT_TRACK: "1"
+      PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # TODO(phase-later): enable once the dashboard is wired up against Postgres.
   # metabase:
   #   image: metabase/metabase:latest

@@ -18,3 +18,4 @@ class Availability(BaseModel):
     price_per_sqm_max: float | None = None
     unit_types: list[str] = Field(default_factory=list)
     delivery_range: str | None = None
+    is_listed: bool = True

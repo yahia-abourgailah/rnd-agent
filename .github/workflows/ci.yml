@@ -1,0 +1,39 @@
+# The suite deliberately needs no database: the models use PostgreSQL types
+# SQLite cannot host, so tests assert on compiled SQL rather than on query
+# results. That keeps this job a single runner with no service containers.
+
+name: CI
+
+# Quoted because YAML reads a bare `on` as the boolean true.
+"on":
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Test
+        run: pytest -q

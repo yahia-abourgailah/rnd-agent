@@ -328,8 +328,14 @@ class Availability(Base):
     unit_types: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     delivery_range: Mapped[str | None] = mapped_column(String(64))
 
+    # False when the source stopped listing this project. Absence is otherwise
+    # indistinguishable from a run that never reached it, and a delisting is the
+    # only signal in the dataset that a project sold out or was withdrawn.
+    is_listed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
     __table_args__ = (
         UniqueConstraint(
             "source_id", "project_id", "snapshot_at", name="uq_availability_source_project_run"
         ),
+        Index("ix_availability_project_snapshot", "project_id", "snapshot_at"),
     )

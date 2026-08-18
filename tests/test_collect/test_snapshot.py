@@ -4,7 +4,7 @@ what it knows and leaving the rest NULL."""
 from datetime import UTC, datetime
 
 from collect.base import CollectionResult
-from collect.snapshot import snapshots_for
+from collect.snapshot import delisted_snapshots, snapshots_for
 from models import Project, Unit
 
 
@@ -86,3 +86,45 @@ def test_snapshots_carry_the_collecting_source():
     projects = [Project(source="property_finder", source_id="9", name="Y")]
 
     assert snapshots_for(_result(projects, []))[0].source == "property_finder"
+
+
+def test_a_project_the_source_stopped_listing_gets_a_closing_snapshot():
+    """The delisting is the whole point: without a row, a withdrawn project is
+    indistinguishable from one a run never reached."""
+    result = _result([Project(source="property_finder", source_id="7", name="X")], [])
+
+    delisted = delisted_snapshots({"7", "8"}, result)
+
+    assert [s.project_source_id for s in delisted] == ["8"]
+    assert delisted[0].is_listed is False
+    assert delisted[0].snapshot_at == result.fetched_at
+
+
+def test_a_still_listed_project_gets_no_delisting():
+    result = _result([Project(source="property_finder", source_id="7", name="X")], [])
+
+    assert delisted_snapshots({"7"}, result) == []
+
+
+def test_a_delisting_carries_no_price():
+    """Repeating the last known price would make a withdrawn project read as a
+    live listing to anything looking at the latest snapshot."""
+    result = _result([], [])
+
+    delisted = delisted_snapshots({"9"}, result)
+
+    assert delisted[0].min_price is None
+    assert delisted[0].total_units is None
+
+
+def test_collected_projects_are_snapshotted_as_listed():
+    projects = [Project(source="property_finder", source_id="7", name="X")]
+
+    assert snapshots_for(_result(projects, []))[0].is_listed is True
+
+
+def test_nothing_previously_listed_means_nothing_to_close():
+    """The first run for a source has no history to compare against."""
+    result = _result([Project(source="property_finder", source_id="7", name="X")], [])
+
+    assert delisted_snapshots(set(), result) == []

@@ -11,8 +11,14 @@ scratch, so an extra run is a no-op rather than a corruption.
 
 from collect.registry import COLLECTOR_REGISTRY
 
-#: cron, in the scheduler's timezone. Hour matters: dedup must come after the
-#: daily sources, because a source run undoes its remapping.
+#: Every cron below is read in this timezone. Stated explicitly because the
+#: ordering between sources and dedup is the point, and a server running UTC
+#: would shift the 05:00 dedup two or three hours into the collection window
+#: depending on the season.
+TIMEZONE = "Africa/Cairo"
+
+#: cron, in TIMEZONE. Hour matters: dedup must come after the daily sources,
+#: because a source run leaves newly-collected projects unlinked until it runs.
 SCHEDULES: dict[str, str] = {
     "nawy": "0 */6 * * *",
     "property_finder": "0 */12 * * *",
