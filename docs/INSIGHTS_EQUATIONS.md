@@ -180,8 +180,11 @@ year(p) = substr( p.delivery_date, 1, 4 )     kept only when it matches ^[0-9]{4
 n_y = | { p ∈ S : year(p) = y } |             ordered ascending by year
 ```
 
-Delivery dates arrive as free text of varying shape, so the year is taken from
-the leading four characters and anything that isn't four digits is discarded.
+Both the `substr` and the regex are **no-ops today**: a CHECK constraint
+(`ck_projects_delivery_date_is_year`, migration `d6e7f8a9b0c1`) already forces
+`delivery_date` to be exactly four digits or NULL, so nothing reaches this
+endpoint in another shape. The code predates the constraint and is now
+belt-and-braces.
 
 | Parameter | Default | Effect |
 |---|---|---|
@@ -189,8 +192,9 @@ the leading four characters and anything that isn't four digits is discarded.
 | `dedup` | `true` | Count unique projects |
 
 > **What it can't tell you.** About a third of projects publish no delivery
-> date, and non-numeric values are dropped on top of that. This is the shape of
-> the pipeline, not a census of it.
+> date at all, and those are excluded. This is the shape of the pipeline, not a
+> census of it. (The exclusion is entirely NULLs — malformed dates cannot exist,
+> per the constraint above.)
 >
 > Years come back as strings, and the range can have gaps. Don't assume a
 > contiguous axis — fill missing years client-side if the chart needs them.
