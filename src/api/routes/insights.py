@@ -6,12 +6,14 @@ from sqlalchemy import Float, case, cast, func, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_session
+from api.envelope import meta_for
 from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
 from api.schemas import (
     DeliveryPipelineResponse,
     DeliveryYearRow,
     MarketShareResponse,
     MarketShareRow,
+    MetaOut,
     PaymentTermsResponse,
     PaymentTermsRow,
     PriceBracketRow,
@@ -28,6 +30,33 @@ from db.tables import Developer, Project
 
 def _round(value: float | None) -> float | None:
     return round(value) if value is not None else None
+
+
+def _meta(
+    session,
+    endpoint,
+    source,
+    dedup,
+    *,
+    zone=None,
+    included_where=None,
+    included=None,
+    reason=None,
+):
+    """The response envelope, as the schema wants it."""
+    return MetaOut(
+        **meta_for(
+            session,
+            endpoint=endpoint,
+            source=source,
+            zone=zone,
+            dedup=dedup,
+            included_where=included_where,
+            included=included,
+            reason=reason,
+        ).__dict__
+    )
+
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
@@ -74,6 +103,17 @@ def market_share(
         for dev_id, name, n in session.execute(per_dev).all()
     ]
     return MarketShareResponse(
+        meta=_meta(
+            session,
+            "market-share",
+            source,
+            dedup,
+            zone=zone,
+            # A project with no developer cannot be attributed to one, so it is
+            # in the denominator of every share while appearing in no row.
+            included_where=Project.developer_id.isnot(None),
+            reason="no developer on the project",
+        ),
         source=source,
         zone=zone,
         total_projects=total,
@@ -129,7 +169,20 @@ def zones(
             session.execute(stmt).all()
         )
     ]
-    return ZonesResponse(source=source, results=results)
+    return ZonesResponse(
+        meta=_meta(
+            session,
+            "zones",
+            source,
+            dedup,
+            # The area join is inner, so a project filed under no area is in no
+            # zone row at all.
+            included_where=Project.area_id.isnot(None),
+            reason="no area on the project",
+        ),
+        source=source,
+        results=results,
+    )
 
 
 _PRICE_BRACKETS = ["under 5M", "5M–10M", "10M–20M", "20M–50M", "50M+"]
@@ -167,7 +220,19 @@ def price_distribution(
         )
         for b in _PRICE_BRACKETS
     ]
-    return PriceDistributionResponse(source=source, total_projects=total, results=results)
+    return PriceDistributionResponse(
+        meta=_meta(
+            session,
+            "price-distribution",
+            source,
+            dedup,
+            included_where=Project.min_price.isnot(None),
+            reason="no published price",
+        ),
+        source=source,
+        total_projects=total,
+        results=results,
+    )
 
 
 @router.get("/property-mix", response_model=PropertyMixResponse)
@@ -189,7 +254,21 @@ def property_mix(
         for ptype, n in session.execute(stmt).all()
         if ptype
     ]
-    return PropertyMixResponse(source=source, results=results)
+    return PropertyMixResponse(
+        meta=_meta(
+            session,
+            "property-mix",
+            source,
+            dedup,
+            # Counted in projects, not in (project, type) pairs: the row counts
+            # below deliberately sum to more than this, and mixing the two units
+            # in one envelope would make coverage read above 100%.
+            included_where=func.cardinality(Project.property_types) > 0,
+            reason="no property types listed",
+        ),
+        source=source,
+        results=results,
+    )
 
 
 @router.get("/delivery-pipeline", response_model=DeliveryPipelineResponse)
@@ -210,7 +289,20 @@ def delivery_pipeline(
         dedup,
     )
     results = [DeliveryYearRow(year=y, projects=n) for y, n in session.execute(stmt).all()]
-    return DeliveryPipelineResponse(source=source, results=results)
+    return DeliveryPipelineResponse(
+        meta=_meta(
+            session,
+            "delivery-pipeline",
+            source,
+            dedup,
+            # Only nulls are excluded: a CHECK constraint already guarantees any
+            # non-null delivery_date is exactly a four-digit year.
+            included_where=Project.delivery_date.isnot(None),
+            reason="no delivery date",
+        ),
+        source=source,
+        results=results,
+    )
 
 
 def _norm(value: float, low: float, high: float) -> float:
@@ -247,8 +339,22 @@ def whitespace(
         dedup,
     )
     rows = session.execute(stmt).all()
+    scored_projects = sum(row.projects for row in rows)
+    whitespace_meta = _meta(
+        session,
+        "whitespace",
+        source,
+        dedup,
+        included=scored_projects,
+        reason=f"zone has fewer than {min_projects} projects, or no area",
+    )
     if not rows:
-        return WhitespaceResponse(source=source, note="No zones met the threshold.", results=[])
+        return WhitespaceResponse(
+            meta=whitespace_meta,
+            source=source,
+            note="No zones met the threshold.",
+            results=[],
+        )
 
     dev_vals = [r.developers for r in rows]
     price_vals = [float(r.median_price or 0) for r in rows]
@@ -276,6 +382,7 @@ def whitespace(
 
     scored.sort(key=lambda r: r.opportunity_score, reverse=True)
     return WhitespaceResponse(
+        meta=whitespace_meta,
         source=source,
         note=(
             "opportunity_score blends low competition (60%) + price level (40%); "
@@ -347,6 +454,16 @@ def payment_terms(
     )
     mdp, myr = session.execute(market).one()
     return PaymentTermsResponse(
+        meta=_meta(
+            session,
+            "payment-terms",
+            source,
+            dedup,
+            # Terms live in the raw source payload and most projects publish
+            # none, so this is the narrowest denominator of the seven.
+            included_where=down_payment.isnot(None),
+            reason="no published down payment",
+        ),
         source=source,
         market_avg_down_payment_pct=round(float(mdp), 1) if mdp is not None else None,
         market_avg_installment_years=round(float(myr), 1) if myr is not None else None,

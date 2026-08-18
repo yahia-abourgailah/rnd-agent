@@ -92,6 +92,42 @@ real project once. **Leave it alone** unless you are building a per-source
 comparison — `dedup=false` double-counts and will not reconcile against any other
 screen.
 
+**Every `/insights/*` response carries a `meta` envelope.** It states what that
+particular answer counted, what it left out, and how old the data is:
+
+```json
+{
+  "meta": {
+    "universe": "projects listed on Nawy or Property Finder",
+    "dedup": true,
+    "source": null,
+    "zone": null,
+    "scoped_projects": 2666,
+    "included": 1573,
+    "excluded": 1093,
+    "coverage_pct": 59.0,
+    "exclusion_reasons": { "no published price": 1093 },
+    "captured_at": "2026-08-17T02:00:00Z",
+    "data_age_days": 1,
+    "freshness": "fresh",
+    "formula_version": "price-distribution-v1"
+  },
+  "results": [ ... ]
+}
+```
+
+Render `coverage_pct` and `freshness` under every chart, from `meta`, once —
+not per chart. That way no chart can be built that omits them.
+
+- **`freshness`** is `fresh` (≤7 days), `aging` (≤21), `stale`, or `unknown`.
+  `unknown` means nothing has ever been collected — a different problem from
+  old data, and it should not render as "stale".
+- **`coverage_pct` below 100 is normal**, and differs per endpoint. It is the
+  share of the scoped catalogue that answer actually counted;
+  `exclusion_reasons` says why the rest dropped out.
+- **`formula_version`** changes when the arithmetic changes. If a number moves
+  and this string moved too, the calculation changed — not the market.
+
 **Nulls mean unknown, not zero.** A project with `min_price: null` has no
 published price; it is not free. Never coerce to `0` — it sorts to the top of a
 cheapest-first list and reads as a real number. Render "—" or "Price on request".

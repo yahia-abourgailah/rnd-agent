@@ -6,6 +6,32 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 
+class MetaOut(BaseModel):
+    """Scope, coverage and age, on every insights response.
+
+    Read `coverage_pct` before comparing two charts: several endpoints narrow
+    the denominator differently, and `exclusion_reasons` says how.
+    """
+
+    universe: str
+    dedup: bool
+    source: str | None = None
+    zone: str | None = None
+    scoped_projects: int
+    included: int
+    excluded: int
+    coverage_pct: float
+    exclusion_reasons: dict[str, int] = Field(default_factory=dict)
+    captured_at: datetime | None = None
+    #: None when nothing has ever been collected — not the same as zero.
+    data_age_days: int | None = None
+    #: fresh (<=7d) | aging (<=21d) | stale | unknown (no snapshots yet)
+    freshness: str
+    #: Changes when the arithmetic changes, so a moved number can be told apart
+    #: from a moved market.
+    formula_version: str
+
+
 class MarketShareRow(BaseModel):
     developer_id: str
     developer: str
@@ -14,6 +40,7 @@ class MarketShareRow(BaseModel):
 
 
 class MarketShareResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     zone: str | None
     total_projects: int
@@ -33,6 +60,7 @@ class ZoneRow(BaseModel):
 
 
 class ZonesResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     results: list[ZoneRow]
 
@@ -44,6 +72,7 @@ class PriceBracketRow(BaseModel):
 
 
 class PriceDistributionResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     total_projects: int
     results: list[PriceBracketRow]
@@ -55,6 +84,7 @@ class PropertyTypeRow(BaseModel):
 
 
 class PropertyMixResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     results: list[PropertyTypeRow]
 
@@ -65,6 +95,7 @@ class DeliveryYearRow(BaseModel):
 
 
 class DeliveryPipelineResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     results: list[DeliveryYearRow]
 
@@ -80,6 +111,7 @@ class WhitespaceRow(BaseModel):
 
 
 class WhitespaceResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     note: str
     results: list[WhitespaceRow]
@@ -93,6 +125,7 @@ class PaymentTermsRow(BaseModel):
 
 
 class PaymentTermsResponse(BaseModel):
+    meta: MetaOut
     source: str | None
     market_avg_down_payment_pct: float | None
     market_avg_installment_years: float | None

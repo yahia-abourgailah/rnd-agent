@@ -65,6 +65,18 @@ X-API-Key: <the shared key>
 (Locally, if `API_KEY` is unset the check is skipped for convenience — but any
 shared/deployed instance will have it set.)
 
+## Changed 2026-08-18 — two API-wide changes
+
+**Every `/insights/*` response now carries a `meta` envelope** stating what it
+counted (`scoped_projects`, `included`, `coverage_pct`, `exclusion_reasons`) and
+how old the data is (`captured_at`, `data_age_days`, `freshness`). Additive —
+existing fields are unchanged. Full shape in
+[`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md).
+
+**An unsupported query parameter is now a `400`**, not silently ignored.
+`?zone=` on the six insights endpoints that never accepted it previously
+returned national figures with a `200`. The error names what is supported.
+
 ## Common query parameters
 - `source` — `nawy` or `property_finder`. Omit for the combined market.
 - `dedup` — `true` (default) counts unique deduped projects; `false` gives raw per-source rows (with cross-source duplicates).

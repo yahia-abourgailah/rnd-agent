@@ -15,6 +15,32 @@ Source of truth: `src/api/insights.py` and `src/api/queries.py`.
 
 ---
 
+## Every response states its own scope
+
+Since 2026-08-18 each `/insights/*` response carries a `meta` envelope, so the
+denominator no longer has to be looked up in this document:
+
+```
+coverage_pct = 100 × included ÷ scoped_projects
+excluded     = scoped_projects − included        with a reason per endpoint
+
+data_age_days = whole days since the latest snapshot   (null if never collected)
+freshness     = fresh  if age ≤ 7
+                aging  if age ≤ 21
+                stale  otherwise
+                unknown if nothing has ever been collected
+```
+
+`included` is what that endpoint actually counted; each section below names its
+own exclusion. `formula_version` changes when the arithmetic here changes, so a
+moved number can be told apart from a moved market.
+
+Note `coverage_pct` counts **projects** everywhere, including on
+`/property-mix`, whose result rows count (project, type) pairs and therefore sum
+to more than `included`. Mixing the two units would report coverage above 100%.
+
+---
+
 ## Every endpoint starts from the same set
 
 Before any endpoint does its own arithmetic, it narrows the catalogue to a
