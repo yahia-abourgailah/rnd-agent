@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_session
-from api.queries import canonical_area_name, join_areas, scoped
+from api.queries import amenities_for, canonical_area_name, join_areas, scoped
 from api.schemas import (
     PriceSnapshot,
     ProjectDetail,
@@ -186,6 +186,7 @@ def project_detail(
     ).all()
 
     return ProjectDetail(
+        amenities=amenities_for(session, canonical_id),
         project=_to_row(record),
         requested_id=project_id if str(canonical_id) != project_id else None,
         units_available_from=list(unit_sources),

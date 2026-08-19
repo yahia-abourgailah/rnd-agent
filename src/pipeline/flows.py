@@ -115,6 +115,8 @@ async def collect_source(
     area_map = repo.upsert_areas(result.areas)
     project_map = repo.upsert_projects(result.projects, developer_map, area_map)
     repo.upsert_units(result.units, project_map)
+    amenity_map = repo.upsert_amenities(result.amenities)
+    repo.link_project_amenities(result.projects, project_map, amenity_map)
 
     snapshots = snapshots_for(result)
     # Only a full run can tell absence from "not reached yet". A limited run

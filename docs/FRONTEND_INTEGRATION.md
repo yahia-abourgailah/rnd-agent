@@ -201,6 +201,9 @@ export interface ProjectDetail {
   units_available_from: Source[]
   units: UnitSummary
   price_history: PriceSnapshot[]
+  /** Facilities, gathered across every source listing this project.
+   *  Empty for a Nawy-only project — missing data, not no facilities. */
+  amenities: string[]
   also_listed_on: Source[]
 }
 
@@ -417,6 +420,10 @@ Three details that will otherwise bite:
   resolved to a canonical project. A link built from any source's id lands
   somewhere useful instead of 404ing. If it is set, consider a quiet
   "showing the merged record" note.
+- **`amenities`** comes from Property Finder only. An empty array means no
+  source published facilities for that project, not that it has none. 1,280
+  of 2,666 projects have them, averaging 7 each from a fixed list of 79 —
+  so they are safe to use as filter chips.
 - **`units_available_from: []`** means *no source publishes unit-level data for
   this project* — not that it has no units. Only Nawy contributes units today.
   Hide the unit panel; don't render "0 units".

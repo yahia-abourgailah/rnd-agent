@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 
 from collect.base import CollectionResult, merge_by_source_id
 from models import (
+    Amenity,
     Area,
     Developer,
     Project,
@@ -128,6 +129,39 @@ def _slug_from_share_url(share_url: str | None) -> str | None:
     return share_url.rstrip("/").rsplit("/", 1)[-1] or None
 
 
+def _amenity_entries(raw: dict) -> list[dict]:
+    """The amenity objects on a project payload, skipping malformed ones.
+
+    Both an id and a name are required: the id is what a later run upserts onto,
+    and a nameless amenity is not reportable.
+    """
+    entries = raw.get("amenities")
+    if not isinstance(entries, list):
+        return []
+    return [
+        entry
+        for entry in entries
+        if isinstance(entry, dict) and entry.get("id") and entry.get("name")
+    ]
+
+
+def amenities_from_projects(raws: list[dict]) -> list[Amenity]:
+    """The amenity vocabulary, collected from the projects that reference it.
+
+    Property Finder publishes no standalone amenity endpoint, so the list is
+    assembled from usage and deduplicated on the source's own id.
+    """
+    seen: dict[str, Amenity] = {}
+    for raw in raws:
+        for entry in _amenity_entries(raw):
+            source_id = str(entry["id"])
+            if source_id not in seen:
+                seen[source_id] = Amenity(
+                    source=SOURCE, source_id=source_id, name=str(entry["name"])
+                )
+    return list(seen.values())
+
+
 def map_project(raw: dict) -> Project | None:
     if not raw.get("id") or not raw.get("title"):
         return None
@@ -152,6 +186,7 @@ def map_project(raw: dict) -> Project | None:
         delivery_date=delivery_year(delivery),
         image_url=images[0] if images else None,
         description=location.get("fullName"),
+        amenity_source_ids=[str(a["id"]) for a in _amenity_entries(raw)],
         raw=raw,
     )
 
@@ -211,5 +246,6 @@ class PropertyFinderCollector:
             areas=merge_by_source_id(areas_from_projects(raws)),
             projects=merge_by_source_id(p for p in (map_project(r) for r in raws) if p),
             units=[],
+            amenities=amenities_from_projects(raws),
             fetched_at=datetime.now(UTC),
         )

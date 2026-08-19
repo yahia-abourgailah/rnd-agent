@@ -33,4 +33,7 @@ class Project(BaseModel):
     delivery_date: CleanStr | None = None
     image_url: str | None = None
     description: CleanStr | None = None
+    #: The source's own ids for the amenities this project offers. Resolved
+    #: to amenity rows by the db layer, the same way developer_source_id is.
+    amenity_source_ids: list[str] = Field(default_factory=list)
     raw: dict | None = None

@@ -308,6 +308,49 @@ class Unit(Base):
     )
 
 
+class Amenity(Base):
+    """A facility a project offers — pool, gym, security, school.
+
+    A shared vocabulary rather than a per-project string: the source publishes a
+    fixed list with stable ids, and the names map one-to-one onto them, so there
+    is nothing to normalise and comparing projects on a facility is an equality
+    test rather than a text match.
+    """
+
+    __tablename__ = "amenities"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    external_ref: Mapped[str] = mapped_column(String(128), nullable=False)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("external_ref", name="uq_amenities_ref"),
+        Index("ix_amenities_name", "name"),
+    )
+
+
+class ProjectAmenity(Base):
+    """Which project offers which amenity.
+
+    Recorded against the project row that reported it, not the canonical one:
+    dedup recomputes canonical_id every run, so a link written to a canonical
+    target would go stale the moment two projects re-cluster. Readers resolve
+    through canonical_id instead — see repository.amenities_for_projects.
+    """
+
+    __tablename__ = "project_amenities"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    amenity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("amenities.id", ondelete="CASCADE"), primary_key=True
+    )
+
+    __table_args__ = (Index("ix_project_amenities_amenity", "amenity_id"),)
+
+
 class Availability(Base):
     """Availability on overall projects — a time-stamped inventory rollup per
     project, so R&D can track how availability/pricing moves over time."""

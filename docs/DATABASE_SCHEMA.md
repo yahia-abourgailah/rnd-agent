@@ -99,6 +99,8 @@ Row counts are live as of 2026-08-19.
 | `developers` | 877 | 976 kB | Development companies. |
 | `areas` | 100 | 144 kB | Zones/neighbourhoods. |
 | `availability` | 5,414 | 1.5 MB | Time series — one row per project per run. |
+| `amenities` | 79 | 88 kB | Facility vocabulary (pool, gym, security…). |
+| `project_amenities` | 10,056 | 1.3 MB | Which project offers which amenity. |
 | `sources` | 4 | 48 kB | Registry of data sources. |
 | `alembic_version` | 1 | 24 kB | Migration bookkeeping. Do not touch. |
 | `launches`, `raw_content`, `fetch_log` | 0 | — | **Legacy, all empty.** See §7. |
@@ -244,6 +246,50 @@ Indexes: `project_id`, `source_id`, `sale_type`.
 
 ---
 
+### `amenities` and `project_amenities`
+
+A controlled vocabulary of facilities, promoted out of `projects.raw` in
+migration `f8a9b0c1d2e3`.
+
+`amenities`:
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | uuid | no | PK. |
+| `source_id` | integer | no | FK → `sources.id`. |
+| `external_ref` | varchar(128) | no | UNIQUE. `"property_finder:<uuid>"`. |
+| `name` | varchar(128) | no | Indexed. |
+
+`project_amenities`:
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `project_id` | uuid | no | PK part, FK → `projects.id`, `ON DELETE CASCADE`. |
+| `amenity_id` | uuid | no | PK part, FK → `amenities.id`, `ON DELETE CASCADE`. |
+
+79 amenities, 10,056 links, averaging 7.4 per project (max 24). Ids map
+**one-to-one onto names**, so this is a clean vocabulary — comparing two
+projects on a facility is an equality test, not a text match.
+
+> **Property Finder only.** Nawy publishes no amenities, so a Nawy-only project
+> has no rows here. That is missing data, not a project without facilities.
+
+> **Read through `canonical_id`, or you lose 40% of it.** Links are recorded
+> against the project row that *reported* them, preserving provenance — and
+> because Nawy often wins canonical, the Property Finder row carrying the
+> amenities is the duplicate. Reading off canonical rows directly finds 790
+> projects; resolving through `canonical_id` finds **1,280**.
+>
+> ```sql
+> SELECT coalesce(p.canonical_id, p.id) AS project_id, a.name
+> FROM project_amenities pa
+> JOIN projects p  ON p.id = pa.project_id
+> JOIN amenities a ON a.id = pa.amenity_id
+> GROUP BY 1, 2;
+> ```
+
+---
+
 ### `availability` — the time series
 
 One row per project per collection run. **Append-only** — never updated.
@@ -345,6 +391,10 @@ FROM projects WHERE canonical_id IS NULL;
 ```
 
 Installment years are Nawy-only.
+
+**Amenities are no longer in `raw`** — they were promoted to their own
+tables (above). The `raw->'amenities'` array is still present and is now
+redundant; read the tables.
 
 **There is no project-level area.** `unit_area_sqm` on `units` is the only
 square-metre figure; price-per-sqm must be derived from units or read from

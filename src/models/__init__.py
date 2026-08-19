@@ -1,3 +1,4 @@
+from models.amenity import Amenity
 from models.area import Area
 from models.availability import Availability
 from models.clean import CleanStr, clean_text, delivery_year
@@ -17,6 +18,7 @@ from models.source import SourceConfig, SourceTier, SourceType
 from models.unit import SaleType, Unit
 
 __all__ = [
+    "Amenity",
     "Area",
     "Availability",
     "Candidate",

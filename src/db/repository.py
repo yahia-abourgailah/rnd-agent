@@ -1,22 +1,25 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from db.engine import session_scope
 from db.tables import (
+    Amenity as AmenityRow,
     Area as AreaRow,
     Availability as AvailabilityRow,
     Developer as DeveloperRow,
     FetchLog,
     LaunchRow,
     Project as ProjectRow,
+    ProjectAmenity as ProjectAmenityRow,
     RawContent,
     Source as SourceRow,
     Unit as UnitRow,
 )
 from models import (
+    Amenity,
     Area,
     Availability,
     ContentType,
@@ -390,6 +393,65 @@ def save_availability(
             )
             saved += 1
     return saved
+
+
+def upsert_amenities(amenities: list[Amenity]) -> dict[str, uuid.UUID]:
+    """Upsert the amenity vocabulary; return {external_ref: our UUID}."""
+    if not amenities:
+        return {}
+    smap = source_id_map()
+    rows = [
+        {
+            "source_id": smap[a.source],
+            "external_ref": external_ref(a.source, a.source_id),
+            "name": a.name,
+        }
+        for a in amenities
+    ]
+    return _upsert_entities(rows, AmenityRow, ["name"])
+
+
+def link_project_amenities(
+    projects: list[Project],
+    project_map: dict[str, uuid.UUID],
+    amenity_map: dict[str, uuid.UUID],
+) -> int:
+    """Replace each project's amenity links with what this run reported.
+
+    Replaced rather than merged: an amenity the source has dropped should
+    disappear, and a project's list is small enough that rewriting it is cheaper
+    than diffing it.
+
+    Linked to the reporting project, not its canonical — dedup recomputes
+    canonical_id every run, so a link written to a canonical target would go
+    stale as soon as two projects re-cluster.
+    """
+    pairs = [
+        (project_map[external_ref(p.source, p.source_id)], amenity_map[ref])
+        for p in projects
+        if external_ref(p.source, p.source_id) in project_map
+        for ref in (external_ref(p.source, sid) for sid in p.amenity_source_ids)
+        if ref in amenity_map
+    ]
+    reported = {
+        project_map[external_ref(p.source, p.source_id)]
+        for p in projects
+        if p.amenity_source_ids and external_ref(p.source, p.source_id) in project_map
+    }
+    if not reported:
+        return 0
+
+    with session_scope() as session:
+        session.execute(
+            delete(ProjectAmenityRow).where(ProjectAmenityRow.project_id.in_(reported))
+        )
+        if pairs:
+            session.execute(
+                insert(ProjectAmenityRow)
+                .values([{"project_id": pid, "amenity_id": aid} for pid, aid in pairs])
+                .on_conflict_do_nothing()
+            )
+    return len(pairs)
 
 
 def listed_project_source_ids(source: str) -> set[str]:

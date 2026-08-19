@@ -7,7 +7,7 @@ endpoints cannot drift into disagreeing about what they mean.
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased
 
-from db.tables import Area, Project, Source
+from db.tables import Amenity, Area, Project, ProjectAmenity, Source
 
 #: The canonical side of an area's self-link. A duplicate area points at the row
 #: another source's spelling was merged into.
@@ -52,6 +52,27 @@ def zone_filter(zone: str):
     return or_(
         func.lower(canonical_area_name()) == zone.lower(),
         func.lower(Area.name) == zone.lower(),
+    )
+
+
+def amenities_for(session, canonical_project_id):
+    """The facilities a project offers, gathered across every source reporting it.
+
+    Read through canonical_id rather than off the project row: only Property
+    Finder publishes amenities, so when Nawy wins canonical the facilities sit on
+    the duplicate that every deduplicated query filters out. 1,285 projects carry
+    amenities; only 790 of those rows are canonical.
+    """
+    canonical = func.coalesce(Project.canonical_id, Project.id)
+    return sorted(
+        session.scalars(
+            select(Amenity.name)
+            .select_from(ProjectAmenity)
+            .join(Project, Project.id == ProjectAmenity.project_id)
+            .join(Amenity, Amenity.id == ProjectAmenity.amenity_id)
+            .where(canonical == canonical_project_id)
+            .distinct()
+        ).all()
     )
 
 

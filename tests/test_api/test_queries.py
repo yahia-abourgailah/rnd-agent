@@ -92,3 +92,30 @@ def test_grouping_by_canonical_name_collapses_duplicate_zones():
     )
 
     assert "coalesce" in _sql(stmt)
+
+
+def test_amenities_are_read_through_the_canonical_project():
+    """Only Property Finder publishes amenities, so when Nawy wins canonical the
+    facilities sit on the duplicate row that every deduplicated query filters
+    out. Reading off the project row directly loses 495 projects' worth."""
+    import uuid
+
+    from api.queries import amenities_for
+
+    class Recorder:
+        def __init__(self):
+            self.sql = ""
+
+        def scalars(self, stmt):
+            self.sql = str(stmt.compile(compile_kwargs={"literal_binds": True})).lower()
+            return self
+
+        def all(self):
+            return []
+
+    session = Recorder()
+    amenities_for(session, uuid.UUID("11111111-1111-1111-1111-111111111111"))
+
+    assert "coalesce(projects.canonical_id, projects.id)" in session.sql
+    assert "project_amenities" in session.sql
+    assert "distinct" in session.sql

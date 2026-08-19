@@ -42,6 +42,8 @@ def writes(monkeypatch):
         "upsert_areas",
         "upsert_projects",
         "upsert_units",
+        "upsert_amenities",
+        "link_project_amenities",
         "save_availability",
     ):
         monkeypatch.setattr(

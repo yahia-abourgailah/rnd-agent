@@ -6,11 +6,11 @@ API or an HTML parser produced a row.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, TypeVar
 
-from models import Area, Developer, Project, Unit
+from models import Amenity, Area, Developer, Project, Unit
 
 _ENTITIES = ("developers", "areas", "projects", "units")
 _EMPTY = (None, "", [])
@@ -54,6 +54,9 @@ class CollectionResult:
     projects: list[Project]
     units: list[Unit]
     fetched_at: datetime
+    #: The vocabulary this run saw. Defaulted because only some sources
+    #: publish amenities, and a source that does not should not have to say so.
+    amenities: list[Amenity] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
         return {entity: len(getattr(self, entity)) for entity in _ENTITIES}

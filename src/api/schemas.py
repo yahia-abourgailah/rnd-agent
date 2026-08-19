@@ -288,4 +288,8 @@ class ProjectDetail(BaseModel):
     units_available_from: list[str]
     units: UnitSummaryOut
     price_history: list[PriceSnapshot]
+    #: Facilities, gathered across every source reporting this project.
+    #: Property Finder is the only source publishing them today, so this is
+    #: empty for a project only Nawy lists — missing data, not no facilities.
+    amenities: list[str]
     also_listed_on: list[str]
