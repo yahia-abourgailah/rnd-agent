@@ -9,7 +9,7 @@ It is generated from the live database, not from the models.
 **Engine:** PostgreSQL 16 (`pgvector/pgvector:pg16` image; the `vector`
 extension is enabled but not yet used by any table).
 **Schema:** `public`.
-**Migrations:** Alembic. Current head `e7f8a9b0c1d2`. The `alembic_version`
+**Migrations:** Alembic. Current head `f8a9b0c1d2e3`. The `alembic_version`
 table records it — **never edit it by hand**.
 
 ---
@@ -81,8 +81,9 @@ sources ──┬── developers ──┐
           ├── areas ───────┤
           ├── projects ────┴──> (developer_id, area_id)
           │      │
-          │      ├── units          (many per project)
-          │      └── availability   (one per project per run)
+          │      ├── units             (many per project)
+          │      ├── availability      (one per project per run)
+          │      └── project_amenities ──> amenities  (facility vocabulary)
           └── (source_id on every table above)
 ```
 
