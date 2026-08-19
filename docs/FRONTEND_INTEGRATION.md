@@ -110,7 +110,8 @@ particular answer counted, what it left out, and how old the data is:
     "captured_at": "2026-08-17T02:00:00Z",
     "data_age_days": 1,
     "freshness": "fresh",
-    "formula_version": "price-distribution-v1"
+    "formula_version": "price-distribution-v1",
+    "deprecated_fields": { "total_projects": "projects_with_price" }
   },
   "results": [ ... ]
 }
@@ -233,15 +234,21 @@ export interface ZoneRow {
   projects: number
   developers: number
   launches: number
+  lowest_entry_price: number | null
+  median_entry_price: number | null
+  highest_entry_price: number | null
+  /** @deprecated use the *_entry_price fields */
   min_price: number | null
   median_price: number | null
   max_price: number | null
 }
 
-export interface MarketShareRow {
+export interface ListingShareRow {
   developer_id: string
   developer: string
   projects: number
+  listing_share_pct: number
+  /** @deprecated use listing_share_pct */
   market_share_pct: number
 }
 
@@ -250,6 +257,8 @@ export interface WhitespaceRow {
   city: string | null
   projects: number
   developers: number
+  median_entry_price: number | null
+  /** @deprecated use median_entry_price */
   median_price: number | null
   competition: 'low' | 'medium' | 'high'
   opportunity_score: number   // 0..1
@@ -299,6 +308,29 @@ for a developer, not an end user — log it, don't render it.
 | `500` | Our bug | Retry once, then show a generic failure. Tell us. |
 | `502` / `504` | `/chat` only — the assistant failed or gave up | See section 8. |
 | `503` | `/chat` only — the assistant is not loaded | Hide or disable the chat entry point. |
+
+### Renamed fields — migrate at your own pace
+
+**Changed 2026-08-19.** Five fields and one path were named for something other
+than what they hold. Old and new are served together for one release with
+**identical values**, so you can switch field by field without a coordinated
+deploy. `meta.deprecated_fields` carries the mapping, so a client can find it in
+the payload rather than here.
+
+| Old | New | Why |
+|---|---|---|
+| `GET /insights/market-share` | `GET /insights/listing-share` | Counts listings, not sales or revenue |
+| `market_share_pct` | `listing_share_pct` | Same |
+| `median_price` (zones, whitespace) | `median_entry_price` | Median of each project's *cheapest* unit |
+| `min_price` / `max_price` (zones) | `lowest_entry_price` / `highest_entry_price` | Same |
+| `total_projects` (price-distribution) | `projects_with_price` | Only priced projects — 1,574 of 2,666 |
+
+The old path still answers `200` and is flagged `deprecated` in the OpenAPI
+spec, so a generated client will warn. **Nothing breaks today**; both names
+disappear from the response only when we retire them, and we will say when.
+
+`formula_version` is deliberately unchanged — the arithmetic did not move, only
+the labels.
 
 ### Unknown parameters are rejected
 

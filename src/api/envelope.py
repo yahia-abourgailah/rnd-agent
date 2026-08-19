@@ -22,12 +22,32 @@ from db.tables import Availability, Project, Source
 #: when that exists.
 FORMULA_VERSIONS: dict[str, str] = {
     "market-share": "market-share-v1",
+    "listing-share": "market-share-v1",
     "zones": "zones-v1",
     "price-distribution": "price-distribution-v1",
     "property-mix": "property-mix-v1",
     "delivery-pipeline": "delivery-pipeline-v1",
     "whitespace": "whitespace-v1",
     "payment-terms": "payment-terms-v1",
+}
+
+#: Fields whose name described something other than what they hold, and what
+#: replaces each. Both are populated for one release so nothing breaks mid-sprint;
+#: the response advertises the mapping so a client can migrate without reading a
+#: changelog. Remove the old names — and this table — after that window.
+#:
+#: "market share" was the worst of them: it counts listings, not sales, revenue
+#: or units, so it measured presence and was read as size.
+DEPRECATED_FIELDS: dict[str, dict[str, str]] = {
+    "market-share": {"market_share_pct": "listing_share_pct"},
+    "listing-share": {"market_share_pct": "listing_share_pct"},
+    "zones": {
+        "min_price": "lowest_entry_price",
+        "median_price": "median_entry_price",
+        "max_price": "highest_entry_price",
+    },
+    "whitespace": {"median_price": "median_entry_price"},
+    "price-distribution": {"total_projects": "projects_with_price"},
 }
 
 
@@ -101,6 +121,7 @@ def meta_for(
         captured_at=last_captured_at(session, source),
         now=datetime.now(UTC),
         formula_version=FORMULA_VERSIONS[endpoint],
+        deprecated_fields=DEPRECATED_FIELDS.get(endpoint, {}),
         dedup=dedup,
         source=source,
         zone=zone,

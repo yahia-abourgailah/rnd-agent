@@ -59,21 +59,23 @@ The `source` and `zone` terms drop out when the caller omits them.
 canonical row and one duplicate pointing at it, and only the canonical row
 survives. Pass `dedup=false` to remove that term and get raw per-source rows.
 
-**Only `/market-share` accepts `zone`.** The other six pass it as null
-internally, so a `?zone=` on them is ignored rather than applied — a silent
-no-op worth knowing before wiring a zone filter to the whole dashboard.
+**All seven accept `zone`.** Until 2026-08-19 six of them declared no zone
+parameter and silently returned national figures; sending one now filters, and
+the sum of per-zone results reconciles with the unscoped total.
 
 Zones resolve through the canonical area, so Nawy's "New Cairo" and Property
 Finder's "New Cairo City" are one place. A filter accepts either spelling.
 
 ---
 
-## `GET /insights/market-share`
+## `GET /insights/listing-share`
+
+*Served at `/insights/market-share` too, until that name is retired.*
 
 **Answers:** which developers dominate, measured by how many projects they hold.
 
 ```
-share_d = 100 × | { p ∈ S : p.developer = d } | ÷ | S |
+listing_share_d = 100 × | { p ∈ S : p.developer = d } | ÷ | S |
 ```
 
 Rounded to two decimals. The denominator is the *scoped* total, so filtering by
@@ -94,7 +96,7 @@ its projects pooled.
 ```json
 { "total_projects": 2666, "developer_count": 652,
   "results": [ { "developer": "Palm Hills Developments",
-                 "projects": 83, "market_share_pct": 3.29 } ] }
+                 "projects": 83, "listing_share_pct": 3.29 } ] }
 ```
 
 > **What it can't tell you.** Share by project count, not by value. A developer
@@ -112,7 +114,7 @@ its projects pooled.
 projects_z   = | S_z |
 developers_z = | distinct p.developer |
 launches_z   = | { p ∈ S_z : p.is_launch } |
-median_z     = P50( p.min_price )        (alongside min and max of the same column)
+median_entry_price_z = P50( p.min_price )   (with lowest_ and highest_ from the same column)
 ```
 
 Grouped by canonical zone name, ordered by project count descending. Prices
@@ -125,13 +127,15 @@ band** (min–median–max).
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `dedup` | `true` | Count unique projects |
 | `limit` | `20` | Busiest N zones, 1–100 |
 
 ```json
 { "zone": "New Cairo", "city": null, "projects": 523,
   "developers": 202, "launches": 102,
-  "min_price": 1826365, "median_price": 10284000, "max_price": 356660000 }
+  "lowest_entry_price": 1826365, "median_entry_price": 10284000,
+  "highest_entry_price": 356660000 }
 ```
 
 > **What it can't tell you.** The median is over project *starting* prices, not
@@ -162,12 +166,13 @@ so a histogram never reorders or loses a bar between calls.
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `dedup` | `true` | Count unique projects |
 
 > **What it can't tell you.** Priced projects only — roughly 59% of the
 > catalogue. Projects with no published price are excluded entirely, so
-> `total_projects` here is far below the real count and every `pct` is a share
-> of that subset. Label the chart accordingly, or it reads as the whole market.
+> `projects_with_price` (formerly `total_projects`) is far below the real count
+> and every `pct` is a share of that subset. Label the chart accordingly, or it reads as the whole market.
 
 ---
 
@@ -188,6 +193,7 @@ grouped. Empty type labels are dropped rather than bucketed as "unknown".
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `dedup` | `true` | Count unique projects |
 
 > **What it can't tell you.** The counts do not partition the catalogue — they
@@ -215,6 +221,7 @@ belt-and-braces.
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `dedup` | `true` | Count unique projects |
 
 > **What it can't tell you.** About a third of projects publish no delivery
@@ -256,6 +263,7 @@ listings cannot top the ranking on noise.
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `min_projects` | `5` | Drop thinly-covered zones |
 | `dedup` | `true` | Count unique projects |
 | `limit` | `15` | Top N by score, 1–100 |
@@ -301,6 +309,7 @@ level. Results are ordered **easiest first** — lowest down payment at the top.
 | Parameter | Default | Effect |
 |---|---|---|
 | `source` | — | Restrict to one source |
+| `zone` | — | Restrict to one zone |
 | `min_projects` | `3` | Drop developers with too few priced projects |
 | `dedup` | `true` | Count unique projects |
 | `limit` | `20` | First N developers, 1–100 |

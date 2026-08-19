@@ -61,15 +61,21 @@ def _meta(
 router = APIRouter(prefix="/insights", tags=["insights"])
 
 
-@router.get("/market-share", response_model=MarketShareResponse)
-def market_share(
+@router.get("/listing-share", response_model=MarketShareResponse)
+@router.get("/market-share", response_model=MarketShareResponse, deprecated=True)
+def listing_share(
     source: str | None = Query(None, description="Filter by source name, e.g. 'nawy'"),
     zone: str | None = Query(None, description="Filter by area/zone name"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
     limit: int = Query(15, ge=1, le=100),
     session: Session = Depends(get_session),
 ) -> MarketShareResponse:
-    """Developer market share by number of projects.
+    """Developer share of listings, by number of projects.
+
+    Named for what it measures. "Market share" implied a share of sales or
+    revenue; this counts how many projects a developer has listed, so a company
+    with 80 small compounds outranks one with 5 megaprojects. Served at
+    /market-share as well until that name is retired.
 
     With dedup=True (default) the same real developer/project seen by both
     sources is counted once — projects were repointed to the canonical developer
@@ -98,6 +104,7 @@ def market_share(
             developer_id=str(dev_id),
             developer=name,
             projects=n,
+            listing_share_pct=round(100 * n / total, 2) if total else 0.0,
             market_share_pct=round(100 * n / total, 2) if total else 0.0,
         )
         for dev_id, name, n in session.execute(per_dev).all()
@@ -163,6 +170,9 @@ def zones(
             projects=projects,
             developers=developers,
             launches=launches,
+            lowest_entry_price=_round(minp),
+            median_entry_price=_round(med),
+            highest_entry_price=_round(maxp),
             min_price=_round(minp),
             median_price=_round(med),
             max_price=_round(maxp),
@@ -235,6 +245,7 @@ def price_distribution(
             reason="no published price",
         ),
         source=source,
+        projects_with_price=total,
         total_projects=total,
         results=results,
     )
@@ -386,6 +397,7 @@ def whitespace(
                 city=city,
                 projects=projects,
                 developers=developers,
+                median_entry_price=_round(median_price),
                 median_price=_round(median_price),
                 competition=label,
                 opportunity_score=score,

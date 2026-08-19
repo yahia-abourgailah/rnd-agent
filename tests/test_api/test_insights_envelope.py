@@ -66,9 +66,18 @@ def client():
     app.dependency_overrides.clear()
 
 
-def test_all_seven_insights_endpoints_are_covered():
-    """A new endpoint must not slip past the parametrised tests below."""
-    assert len(_insights_paths()) == 7
+def test_all_insights_endpoints_are_covered():
+    """A new endpoint must not slip past the parametrised tests below.
+
+    Eight paths for seven calculations: /market-share is a deprecated alias of
+    /listing-share and both are served for one release. When the old name is
+    retired this drops to seven.
+    """
+    paths = _insights_paths()
+
+    assert len(paths) == 8
+    assert "/insights/market-share" in paths
+    assert "/insights/listing-share" in paths
 
 
 @pytest.mark.parametrize("path", _insights_paths())

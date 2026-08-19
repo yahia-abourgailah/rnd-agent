@@ -52,7 +52,7 @@ Every data endpoint requires an **API key**, sent as the `X-API-Key` header.
 `/health` is the only open endpoint.
 
 ```
-GET /insights/market-share?limit=5
+GET /insights/listing-share?limit=5
 X-API-Key: <the shared key>
 ```
 
@@ -73,9 +73,16 @@ how old the data is (`captured_at`, `data_age_days`, `freshness`). Additive —
 existing fields are unchanged. Full shape in
 [`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md).
 
-**An unsupported query parameter is now a `400`**, not silently ignored.
-`?zone=` on the six insights endpoints that never accepted it previously
-returned national figures with a `200`. The error names what is supported.
+**An unsupported query parameter is now a `400`**, not silently ignored. The
+error names what is supported.
+
+**All seven insights endpoints now filter by `zone`.** Six previously declared
+no zone parameter and returned national figures for a zone-filtered request.
+
+**Five fields and one path were renamed** for accuracy — `market_share_pct` →
+`listing_share_pct`, zone `median_price` → `median_entry_price`, and so on.
+Old and new are served together with identical values; see
+[`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md) for the full table.
 
 ## Common query parameters
 - `source` — `nawy` or `property_finder`. Omit for the combined market.
@@ -90,13 +97,14 @@ returned national figures with a `200`. The error names what is supported.
 | GET | `/launches` | **Change feed** — what appeared and what moved (`since`, `min_change_pct`, `source`, `zone`, `developer`, `limit`, `offset`) |
 | GET | `/projects` | Search (`q`, `developer`, `zone`, `source`, `is_launch`, `min_price`, `max_price`, `delivery_year`, `sort`, `limit`, `offset`) |
 | GET | `/projects/{id}` | One project in full: unit rollup, price history, other sources listing it |
-| GET | `/insights/market-share` | Developer share by project count (`source`, `zone`, `dedup`, `limit`) |
-| GET | `/insights/zones` | Per-zone activity, competition, launches, price range (`source`, `dedup`, `limit`) |
-| GET | `/insights/price-distribution` | Project counts by price bracket (`source`, `dedup`) |
-| GET | `/insights/property-mix` | Project counts by property type (`source`, `dedup`) |
-| GET | `/insights/delivery-pipeline` | Projects by delivery year (`source`, `dedup`) |
-| GET | `/insights/whitespace` | Zones ranked by opportunity score (`source`, `min_projects`, `dedup`, `limit`) |
-| GET | `/insights/payment-terms` | Financing benchmark per developer (`source`, `min_projects`, `dedup`, `limit`) |
+| GET | `/insights/listing-share` | Developer share of listings (`source`, `zone`, `dedup`, `limit`) |
+| GET | `/insights/market-share` | **Deprecated** alias of `/insights/listing-share` |
+| GET | `/insights/zones` | Per-zone activity, competition, launches, price range (`source`, `zone`, `dedup`, `limit`) |
+| GET | `/insights/price-distribution` | Project counts by price bracket (`source`, `zone`, `dedup`) |
+| GET | `/insights/property-mix` | Project counts by property type (`source`, `zone`, `dedup`) |
+| GET | `/insights/delivery-pipeline` | Projects by delivery year (`source`, `zone`, `dedup`) |
+| GET | `/insights/whitespace` | Zones ranked by opportunity score (`source`, `zone`, `min_projects`, `dedup`, `limit`) |
+| GET | `/insights/payment-terms` | Financing benchmark per developer (`source`, `zone`, `min_projects`, `dedup`, `limit`) |
 | GET | `/monitoring/quality` | Duplicate rate, source coverage + overlap, field completeness |
 | POST | `/chat` | Ask a question in natural language (`message`, `conversation_id`) |
 
@@ -104,7 +112,7 @@ returned national figures with a `200`. The error names what is supported.
 
 Request:
 ```
-GET /insights/market-share?limit=3
+GET /insights/listing-share?limit=3
 ```
 
 Response:
@@ -115,14 +123,14 @@ Response:
   "total_projects": 2520,
   "developer_count": 623,
   "results": [
-    { "developer_id": "612a5ed2-…", "developer": "Palm Hills Developments", "projects": 83, "market_share_pct": 3.29 },
-    { "developer_id": "c61f03c1-…", "developer": "Mountain View", "projects": 65, "market_share_pct": 2.58 },
-    { "developer_id": "4520fb8a-…", "developer": "SODIC", "projects": 63, "market_share_pct": 2.50 }
+    { "developer_id": "612a5ed2-…", "developer": "Palm Hills Developments", "projects": 83, "listing_share_pct": 3.29 },
+    { "developer_id": "c61f03c1-…", "developer": "Mountain View", "projects": 65, "listing_share_pct": 2.58 },
+    { "developer_id": "4520fb8a-…", "developer": "SODIC", "projects": 63, "listing_share_pct": 2.50 }
   ]
 }
 ```
 
-Suggested charts: market-share → bar/pie; zones → table or map; price-distribution
+Suggested charts: listing-share → bar/pie; zones → table or map; price-distribution
 → histogram; delivery-pipeline → column chart by year; whitespace → ranked table;
 payment-terms → sorted bar. Each endpoint's `results` array maps directly to a chart series.
 

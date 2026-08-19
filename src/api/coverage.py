@@ -46,6 +46,8 @@ class Meta:
     data_age_days: int | None = None
     freshness: str = UNKNOWN
     formula_version: str = ""
+    #: {old field name: its replacement}, for the release both are served.
+    deprecated_fields: dict[str, str] = field(default_factory=dict)
     source: str | None = None
     zone: str | None = None
 
@@ -89,6 +91,7 @@ def build_meta(
     captured_at: datetime | None,
     now: datetime,
     formula_version: str,
+    deprecated_fields: dict[str, str] | None = None,
     dedup: bool,
     source: str | None = None,
     zone: str | None = None,
@@ -108,6 +111,7 @@ def build_meta(
         data_age_days=age,
         freshness=classify_freshness(age),
         formula_version=formula_version,
+        deprecated_fields=deprecated_fields or {},
         source=source,
         zone=zone,
     )

@@ -30,12 +30,20 @@ class MetaOut(BaseModel):
     #: Changes when the arithmetic changes, so a moved number can be told apart
     #: from a moved market.
     formula_version: str
+    #: {old field: replacement}. Both are populated for one release; migrate
+    #: to the replacement and the old name goes away.
+    deprecated_fields: dict[str, str] = Field(default_factory=dict)
 
 
 class MarketShareRow(BaseModel):
+    """A developer's share of listings — not of sales, revenue or units."""
+
     developer_id: str
     developer: str
     projects: int
+    #: Share of listings in scope. Counts presence, not market size.
+    listing_share_pct: float
+    #: Deprecated alias for listing_share_pct.
     market_share_pct: float
 
 
@@ -49,11 +57,18 @@ class MarketShareResponse(BaseModel):
 
 
 class ZoneRow(BaseModel):
+    """Entry prices: each project contributes its cheapest listed unit, so
+    these describe where a zone starts, not what a home there costs."""
+
     zone: str
     city: str | None
     projects: int
     developers: int
     launches: int
+    lowest_entry_price: float | None
+    median_entry_price: float | None
+    highest_entry_price: float | None
+    #: Deprecated aliases for the three above.
     min_price: float | None
     median_price: float | None
     max_price: float | None
@@ -74,6 +89,10 @@ class PriceBracketRow(BaseModel):
 class PriceDistributionResponse(BaseModel):
     meta: MetaOut
     source: str | None
+    #: Projects with a published price — the denominator of every pct below,
+    #: and well short of the catalogue.
+    projects_with_price: int
+    #: Deprecated alias for projects_with_price.
     total_projects: int
     results: list[PriceBracketRow]
 
@@ -105,6 +124,8 @@ class WhitespaceRow(BaseModel):
     city: str | None
     projects: int
     developers: int
+    median_entry_price: float | None
+    #: Deprecated alias for median_entry_price.
     median_price: float | None
     competition: str  # "low" | "medium" | "high"
     opportunity_score: float  # 0..1 — higher = more value, less competition
