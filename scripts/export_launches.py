@@ -1,14 +1,25 @@
 """Export launches to an Excel workbook.
 
-    python scripts/export_launches.py [--out launches.xlsx]
+    python scripts/export_launches.py                    # launches only
+    python scripts/export_launches.py --scope inventory  # everything on sale
 
-Three sheets: one deduplicated row per real launch, the raw per-source rows
-behind it, and the caveats that decide whether a number in here can be quoted.
+Two scopes, because projects.is_launch does not mean launch.
 
-A launch is a project either source currently flags as one. That flag is read
-through canonical_id rather than off the canonical row: only one source usually
-flags a given project, and when the other wins canonical the flag sits on the
-duplicate that a naive filter drops — 594 launches instead of 952.
+    launch     Nawy's curated new-launches page, plus Property Finder projects
+               whose construction has not started. ~98 projects.
+    inventory  Everything projects.is_launch flags, which on the Property Finder
+               side is every under-construction project. ~952 — open inventory,
+               not launches.
+
+Property Finder publishes no launch signal at all: constructionPhase only ever
+holds under_construction, completed or not_started, salesStartDate is never
+populated, and constructionProgress is always null. "Construction not started"
+is the closest proxy it offers and is labelled as such rather than merged into
+one launch count.
+
+Either scope resolves the flag through canonical_id: usually only one source
+flags a project, and when the other wins canonical the flag sits on the
+duplicate a naive filter drops.
 """
 
 import argparse
@@ -25,12 +36,36 @@ from sqlalchemy import text
 
 from db.engine import session_scope
 
+#: What counts as in scope, per source. `launch` trusts only Nawy's curated
+#: page and Property Finder's not-yet-built projects; `inventory` takes the
+#: is_launch flag at face value, which on Property Finder means under
+#: construction.
+SCOPES = {
+    "launch": (
+        "(s.name = 'nawy' AND p.is_launch) OR "
+        "(s.name = 'property_finder' AND p.raw->>'constructionPhase' = 'not_started')"
+    ),
+    "inventory": "p.is_launch",
+}
+
+#: How each row qualified, so a reader can tell a curated launch from a
+#: proxy rather than seeing one undifferentiated 'launch' column.
+SIGNAL = (
+    "CASE WHEN s.name = 'nawy' AND p.is_launch "
+    "          THEN 'Nawy new-launches page' "
+    "     WHEN s.name = 'property_finder' "
+    "          AND p.raw->>'constructionPhase' = 'not_started' "
+    "          THEN 'Property Finder: construction not started' "
+    "     WHEN p.is_launch THEN 'Property Finder: under construction' END"
+)
+
 #: One row per real launch. Attributes come from the canonical row; the source
 #: columns describe every row that resolves onto it.
-DEDUPED = text("""
+DEDUPED = """
     WITH launch_ids AS (
-        SELECT DISTINCT coalesce(canonical_id, id) AS canonical_id
-        FROM projects WHERE is_launch
+        SELECT DISTINCT coalesce(p.canonical_id, p.id) AS canonical_id
+        FROM projects p JOIN sources s ON s.id = p.source_id
+        WHERE {scope}
     )
     SELECT c.id::text                                        AS project_id,
            c.name                                            AS project,
@@ -42,8 +77,7 @@ DEDUPED = text("""
            array_to_string(c.property_types, ', ')           AS property_types,
            c.delivery_date                                   AS delivery_year,
            string_agg(DISTINCT s.name, ', ' ORDER BY s.name) AS listed_on,
-           string_agg(DISTINCT s.name, ', ' ORDER BY s.name)
-             FILTER (WHERE p.is_launch)                      AS flagged_launch_by,
+           string_agg(DISTINCT {signal}, ', ')                AS launch_signal,
            count(DISTINCT am.name)                           AS amenities,
            string_agg(DISTINCT am.name, ', ' ORDER BY am.name) AS amenity_list,
            (c.first_seen_at AT TIME ZONE 'UTC') AS first_seen_utc
@@ -60,11 +94,11 @@ DEDUPED = text("""
              CASE WHEN a.canonical_id IS NOT NULL THEN ca.city ELSE a.city END,
              c.min_price, c.currency, c.property_types, c.delivery_date, c.first_seen_at
     ORDER BY c.min_price DESC NULLS LAST, c.name
-""")
+"""
 
 #: Every row each source flags, before dedup. Shows the overlap the sheet above
 #: collapses.
-PER_SOURCE = text("""
+PER_SOURCE = """
     SELECT s.name                                  AS source,
            p.name                                  AS project,
            d.name                                  AS developer,
@@ -72,6 +106,7 @@ PER_SOURCE = text("""
            p.min_price                             AS entry_price_egp,
            array_to_string(p.property_types, ', ') AS property_types,
            p.delivery_date                         AS delivery_year,
+           {signal} AS launch_signal,
            CASE WHEN p.canonical_id IS NULL THEN 'canonical' ELSE 'duplicate' END AS row_role,
            p.external_ref                          AS source_ref,
            (p.first_seen_at AT TIME ZONE 'UTC') AS first_seen_utc
@@ -80,9 +115,9 @@ PER_SOURCE = text("""
     LEFT JOIN developers d ON d.id = p.developer_id
     LEFT JOIN areas a  ON a.id = p.area_id
     LEFT JOIN areas ca ON ca.id = a.canonical_id
-    WHERE p.is_launch
+    WHERE {scope}
     ORDER BY s.name, p.min_price DESC NULLS LAST, p.name
-""")
+"""
 
 HEADER_FILL = PatternFill("solid", fgColor="14566B")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
@@ -117,13 +152,14 @@ def _write(sheet, rows, headers) -> None:
                 cell.alignment = Alignment(wrap_text=False)
 
 
-def _notes(sheet, deduped: int, per_source: list) -> None:
+def _notes(sheet, scope: str, deduped: int, per_source: list) -> None:
     by_source: dict[str, int] = {}
     for row in per_source:
         by_source[row[0]] = by_source.get(row[0], 0) + 1
 
     lines = [
         ("Launches export", ""),
+        ("Scope", scope),
         ("Generated", datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")),
         ("", ""),
         ("Unique launches (deduplicated)", deduped),
@@ -131,12 +167,27 @@ def _notes(sheet, deduped: int, per_source: list) -> None:
         ("", ""),
         ("READ THIS BEFORE QUOTING ANY NUMBER", ""),
         (
-            "The two sources do not mean the same thing by 'launch'.",
-            "Nawy flags only what appears on its new-launches page — a curated, "
-            "small set. Property Finder flags anything whose construction phase is "
-            "pre-launch, launch, under construction or off-plan. That is why one "
-            "reports tens and the other hundreds. They are not comparable, and "
-            "summing them across sources overstates the market.",
+            "Property Finder publishes no launch signal.",
+            "Its constructionPhase field only ever holds under_construction, "
+            "completed or not_started. There is no pre-launch or launch value, "
+            "salesStartDate is never populated, and constructionProgress is "
+            "always null. So Property Finder cannot tell us what launched — only "
+            "what is being built.",
+        ),
+        (
+            "Which is why scope matters.",
+            "scope=launch counts Nawy's curated new-launches page plus Property "
+            "Finder projects whose construction has not started. scope=inventory "
+            "counts everything the is_launch flag marks, which on the Property "
+            "Finder side is every under-construction project — that is open "
+            "inventory, not launches, and it is roughly ten times larger.",
+        ),
+        (
+            "The launch_signal column says how each row qualified.",
+            "'Nawy new-launches page' is a curated launch. 'Property Finder: "
+            "construction not started' is a proxy — a project not yet built, "
+            "which is usually but not always newly launched. Do not merge the "
+            "two into one number without saying so.",
         ),
         (
             "Deduplicated, not summed.",
@@ -146,14 +197,13 @@ def _notes(sheet, deduped: int, per_source: list) -> None:
         (
             "The flag is read through canonical_id.",
             "Usually only one source flags a given project. When the other source "
-            "wins canonical, the flag sits on the duplicate row. Filtering "
-            "is_launch AND canonical_id IS NULL finds 594; resolving through "
-            "canonical finds 952.",
+            "wins canonical, the flag sits on the duplicate row, and filtering it "
+            "out loses the launch.",
         ),
         (
             "Entry price, not average price.",
             "min_price is the cheapest listed unit, in EGP. Blank means the source "
-            "publishes no price — about 41% of the catalogue. Blank is not zero.",
+            "publishes no price. Blank is not zero.",
         ),
         (
             "Amenities are Property Finder only.",
@@ -181,19 +231,28 @@ def _notes(sheet, deduped: int, per_source: list) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default="launches.xlsx", help="Output .xlsx path")
+    parser.add_argument(
+        "--scope",
+        default="launch",
+        choices=sorted(SCOPES),
+        help="launch: curated launches only. inventory: everything on sale.",
+    )
     args = parser.parse_args()
+    scope = SCOPES[args.scope]
 
     with session_scope() as session:
-        deduped = session.execute(DEDUPED)
+        deduped = session.execute(text(DEDUPED.format(scope=scope, signal=SIGNAL)))
         deduped_headers = list(deduped.keys())
         deduped_rows = deduped.all()
 
-        per_source = session.execute(PER_SOURCE)
+        per_source = session.execute(
+            text(PER_SOURCE.format(scope=scope, signal=SIGNAL))
+        )
         per_source_headers = list(per_source.keys())
         per_source_rows = per_source.all()
 
     book = Workbook()
-    _notes(book.active, len(deduped_rows), per_source_rows)
+    _notes(book.active, args.scope, len(deduped_rows), per_source_rows)
     book.active.title = "Read me"
     _write(book.create_sheet("Launches"), deduped_rows, deduped_headers)
     _write(book.create_sheet("By source (raw)"), per_source_rows, per_source_headers)
