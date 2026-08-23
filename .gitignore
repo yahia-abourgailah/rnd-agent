@@ -12,3 +12,6 @@ __pycache__/
 docs/rnd-agent-tasks.csv
 output/
 .DS_Store
+
+# Data exports — generated, not source.
+exports/
