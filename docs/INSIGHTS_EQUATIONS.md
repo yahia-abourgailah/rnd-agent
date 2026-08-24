@@ -246,17 +246,35 @@ rather than a measurement.
 norm(x) = (x − x_min) ÷ (x_max − x_min)       or 0.5 when the range is flat
 
 crowd_z = norm( developers_z )
-value_z = norm( median_price_z )
+value_z = norm( median_entry_price_z )
 
-score_z = 0.6 × (1 − crowd_z) + 0.4 × value_z
+score_z = w × (1 − crowd_z) + (1 − w) × value_z        w = competition_weight, default 0.6
 
-competition = low     if crowd < 0.33
-              medium  if crowd < 0.66
+competition = low     if developers ≤ 8
+              medium  if developers ≤ 16
               high    otherwise
+
+rank_stability_z = | { w ∈ {0.4, 0.5, 0.6, 0.7} : z ∈ top 5 under w } |
 ```
 
-Competition is weighted 60% against price level's 40%, because whitespace is
-chiefly about open lanes and only secondarily about value. Zones with fewer than
+**Competition bands are absolute developer counts**, not a share of the observed
+range. They were relative until 2026-08-24, and the distribution is skewed by one
+outlier — New Cairo at 202 developers against a median of 10 — which pushed 41 of
+46 zones into "low", including zones with 47 competitors. The thresholds are the
+terciles of the full zone distribution, fixed so a label means the same thing in
+every response. Bands are now 20 low / 10 medium / 16 high.
+
+**`rank_stability` reports how much a zone's position owes to the weighting.**
+The ranking is recomputed at four weightings and the field counts how many keep
+the zone in the top five. `4` means no reasonable weighting dislodges it — a
+finding. `0` or `1` means its position is an artefact of the number someone
+picked. On current data all four weightings agree on the same top five, so the
+headline ranking is robust; note that `0` does not distinguish "sixth" from
+"fortieth".
+
+Competition is weighted 60% against price level's 40% by default, because
+whitespace is chiefly about open lanes and only secondarily about value. Pass
+`competition_weight` to move it. Zones with fewer than
 `min_projects` projects are excluded before any of this, so a zone with two
 listings cannot top the ranking on noise.
 
@@ -265,21 +283,21 @@ listings cannot top the ranking on noise.
 | `source` | — | Restrict to one source |
 | `zone` | — | Restrict to one zone |
 | `min_projects` | `5` | Drop thinly-covered zones |
+| `competition_weight` | `0.6` | Weight on low competition; the rest goes to price |
 | `dedup` | `true` | Count unique projects |
 | `limit` | `15` | Top N by score, 1–100 |
 
 ```json
 { "zone": "Ras El Hekma", "projects": 180, "developers": 41,
-  "median_price": 12400000, "competition": "low",
-  "opportunity_score": 0.72 }
+  "median_entry_price": 12400000, "competition": "low",
+  "opportunity_score": 0.72, "rank_stability": 4 }
 ```
 
-> **What it can't tell you.** The score and the label are relative to the zones
-> in that one response. Normalisation runs across the returned rows only. If
-> every zone in the result has 150+ developers, the least crowded of them is
-> still labelled `low`. Change `min_projects`, `limit` or `source` and the same
-> zone shifts band without a single project changing. It is a within-response
-> ranking, not a rating — don't chart it over time.
+> **What it can't tell you.** The *label* is now absolute and stable — `limit`,
+> `min_projects` and `source` cannot move it. The *score* is still relative to
+> the zones passing the threshold, so it remains a within-response ranking
+> rather than a rating; `rank_stability` is what says whether a position is
+> worth acting on.
 >
 > There is no demand signal in it. The score cannot distinguish "nobody has
 > built here yet" from "nobody builds here because nobody wants to". Real

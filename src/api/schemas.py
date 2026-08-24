@@ -127,8 +127,13 @@ class WhitespaceRow(BaseModel):
     median_entry_price: float | None
     #: Deprecated alias for median_entry_price.
     median_price: float | None
-    competition: str  # "low" | "medium" | "high"
+    #: Absolute developer-count band, so it does not move with limit, source
+    #: or min_projects: low <= 8, medium <= 16, high above.
+    competition: str
     opportunity_score: float  # 0..1 — higher = more value, less competition
+    #: Of 4 weightings tried, how many keep this zone in the top 5. 0-1 means
+    #: its position depends on the weighting someone picked, not on the data.
+    rank_stability: int
 
 
 class WhitespaceResponse(BaseModel):

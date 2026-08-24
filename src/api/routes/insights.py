@@ -25,6 +25,7 @@ from api.schemas import (
     ZoneRow,
     ZonesResponse,
 )
+from api.whitespace import DEFAULT_COMPETITION_WEIGHT, ZoneStat, score_zones
 from db.tables import Developer, Project
 
 
@@ -325,23 +326,28 @@ def delivery_pipeline(
     )
 
 
-def _norm(value: float, low: float, high: float) -> float:
-    """Min-max normalise into 0..1; 0.5 when the range is flat."""
-    return (value - low) / (high - low) if high > low else 0.5
-
-
 @router.get("/whitespace", response_model=WhitespaceResponse)
 def whitespace(
     source: str | None = Query(None, description="Filter by source name"),
     zone: str | None = Query(None, description="Filter by area/zone name"),
     min_projects: int = Query(5, ge=1, description="Ignore thinly-covered zones"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
+    competition_weight: float = Query(
+        DEFAULT_COMPETITION_WEIGHT,
+        ge=0,
+        le=1,
+        description="Weight on low competition; the remainder goes to price level.",
+    ),
     limit: int = Query(15, ge=1, le=100),
     session: Session = Depends(get_session),
 ) -> WhitespaceResponse:
-    """Rank zones by opportunity: high value (median price) + low competition
-    (few developers). A directional proxy — true whitespace also needs a demand
-    signal (absorption velocity), which arrives once snapshot history exists."""
+    """Rank zones by opportunity: high value (entry price) + low competition
+    (few developers).
+
+    A directional proxy — true whitespace also needs a demand signal
+    (absorption velocity), which arrives once snapshot history exists. Read
+    rank_stability before acting on a position: it says how many of four
+    weightings keep the zone in the top five."""
     median = func.percentile_cont(0.5).within_group(Project.min_price.asc())
     stmt = _scoped(
         join_areas(
@@ -379,38 +385,43 @@ def whitespace(
             results=[],
         )
 
-    dev_vals = [r.developers for r in rows]
-    price_vals = [float(r.median_price or 0) for r in rows]
-    d_lo, d_hi = min(dev_vals), max(dev_vals)
-    p_lo, p_hi = min(price_vals), max(price_vals)
-
-    scored: list[WhitespaceRow] = []
-    for name, city, projects, developers, median_price in rows:
-        crowd = _norm(developers, d_lo, d_hi)          # 0 = fewest rivals
-        value = _norm(float(median_price or 0), p_lo, p_hi)  # 1 = priciest
-        # Weight competition more than value — whitespace is about open lanes.
-        score = round(0.6 * (1 - crowd) + 0.4 * value, 2)
-        label = "low" if crowd < 0.33 else "medium" if crowd < 0.66 else "high"
-        scored.append(
-            WhitespaceRow(
+    ranked = score_zones(
+        [
+            ZoneStat(
                 zone=name,
                 city=city,
                 projects=projects,
                 developers=developers,
-                median_entry_price=_round(median_price),
-                median_price=_round(median_price),
-                competition=label,
-                opportunity_score=score,
+                median_entry_price=median_price,
             )
+            for name, city, projects, developers, median_price in rows
+        ],
+        competition_weight=competition_weight,
+    )
+    scored = [
+        WhitespaceRow(
+            zone=z.zone,
+            city=z.city,
+            projects=z.projects,
+            developers=z.developers,
+            median_entry_price=_round(z.median_entry_price),
+            median_price=_round(z.median_entry_price),
+            competition=z.competition,
+            opportunity_score=z.opportunity_score,
+            rank_stability=z.rank_stability,
         )
+        for z in ranked
+    ]
 
-    scored.sort(key=lambda r: r.opportunity_score, reverse=True)
     return WhitespaceResponse(
         meta=whitespace_meta,
         source=source,
         note=(
-            "opportunity_score blends low competition (60%) + price level (40%); "
-            "directional, not a demand guarantee."
+            f"opportunity_score blends low competition ({competition_weight:.0%}) "
+            f"+ price level ({1 - competition_weight:.0%}). competition bands are "
+            "absolute developer counts, not relative to this result. "
+            "rank_stability is out of 4 weightings; 1 or 0 means the position is "
+            "an artefact of the weighting, not a finding."
         ),
         results=scored[:limit],
     )

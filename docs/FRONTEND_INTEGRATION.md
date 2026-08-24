@@ -263,7 +263,12 @@ export interface WhitespaceRow {
   median_entry_price: number | null
   /** @deprecated use median_entry_price */
   median_price: number | null
+  /** Absolute developer-count band: low <=8, medium <=16, high above.
+   *  Does not move with limit / min_projects / source. */
   competition: 'low' | 'medium' | 'high'
+  /** 0-4: how many weightings keep this zone in the top 5.
+   *  0-1 means the position is an artefact of the weighting. */
+  rank_stability: number
   opportunity_score: number   // 0..1
 }
 
@@ -379,10 +384,13 @@ Each response's `results` array maps straight onto a chart series.
 Two of these need a caveat in the UI, not just in this document:
 
 - **`whitespace.opportunity_score`** is a heuristic — 60% low-competition, 40%
-  price level. It has no demand signal in it, because absorption velocity needs
-  snapshot history we are still accumulating. Ship it as "zones worth a look",
-  never as a ranking of where to invest. The response carries a `note` field
-  saying so; show it.
+  price level, movable via `competition_weight`. It has no demand signal in it,
+  because absorption velocity needs snapshot history we are still accumulating.
+  Ship it as "zones worth a look", never as a ranking of where to invest. The
+  response carries a `note` field saying so; show it.
+- **Sort or badge on `rank_stability`.** A zone at 4/4 holds its place under
+  every weighting tried; at 0-1 its position depends on a number we chose.
+  Distinguishing them visually is the difference between a finding and noise.
 - **`payment-terms`** is derived from whatever each source publishes. Only Nawy
   exposes installment years, so `avg_installment_years` is `null` for a
   Property-Finder-only developer. That is missing data, not a zero-year plan.
