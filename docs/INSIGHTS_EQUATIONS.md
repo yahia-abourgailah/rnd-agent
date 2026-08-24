@@ -318,6 +318,9 @@ dp(p) = COALESCE( raw.developerPlan.downPaymentPercentage,
 
 avg_dp_d   = mean( dp(p) )    over p with dp ≠ null, having count ≥ min_projects
 market_avg = mean( dp(p) )    across the whole scoped set, for comparison
+
+terms_completeness_d = down_payment_and_installments  if any p has years
+                       down_payment_only              otherwise
 ```
 
 The two `COALESCE` branches exist because the sources disagree on shape: Nawy
@@ -329,16 +332,27 @@ level. Results are ordered **easiest first** — lowest down payment at the top.
 | `source` | — | Restrict to one source |
 | `zone` | — | Restrict to one zone |
 | `min_projects` | `3` | Drop developers with too few priced projects |
+| `completeness` | — | Restrict to one terms group; omit for both |
 | `dedup` | `true` | Count unique projects |
 | `limit` | `20` | First N developers, 1–100 |
 
-> **What it can't tell you.** Only Nawy publishes installment years. For a
-> developer seen only on Property Finder, `avg_installment_years` is `null` —
-> missing data, not a zero-year plan. Rendering it as 0 turns absent information
-> into a claim.
+**Results are grouped by `terms_completeness` and ordered easiest-first within
+each group — never across them.** Property Finder publishes installment years
+for *zero* projects, so 303 of 453 developers can never reach
+`down_payment_and_installments`. Ranking them together compares a fragment to a
+whole plan and calls the fragment better: Tharaa at 1.7% down payment topped
+the old list ahead of Centrada's 1.9% with a full 8.2-year plan, while
+publishing no installment terms at all.
+
+`segments` counts each group before `limit` truncates, and `completeness`
+requests one group on its own — necessary because the groups are unbalanced
+(107 full-terms developers against a limit of 100).
+
+> **What it can't tell you.** `avg_installment_years: null` is missing data,
+> not a zero-year plan. Rendering it as 0 turns absent information into a claim.
 >
 > Only projects that publish terms are counted, so a developer's `projects` here
-> is lower than the same developer's count in `/market-share`. The two numbers
+> is lower than the same developer's count in `/listing-share`. The two numbers
 > are both right and will not reconcile.
 
 ---

@@ -427,6 +427,13 @@ def whitespace(
     )
 
 
+#: How complete a developer's published terms are. Only Nawy publishes
+#: installment years, so a Property-Finder-only developer can never reach
+#: FULL_TERMS — that is missing data, not a worse plan.
+FULL_TERMS = "down_payment_and_installments"
+DOWN_PAYMENT_ONLY = "down_payment_only"
+
+
 # Down-payment % lives in different places per source: Nawy nests it under
 # developerPlan, Property Finder puts it at the top level. Coalesce both.
 def _down_payment():
@@ -447,11 +454,23 @@ def payment_terms(
     zone: str | None = Query(None, description="Filter by area/zone name"),
     min_projects: int = Query(3, ge=1, description="Ignore developers with few priced projects"),
     dedup: bool = Query(True, description="Count unique (deduped) projects only"),
+    completeness: str | None = Query(
+        None,
+        pattern=f"^({FULL_TERMS}|{DOWN_PAYMENT_ONLY})$",
+        description="Restrict to one terms group. Omit for both.",
+    ),
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
 ) -> PaymentTermsResponse:
-    """Financing benchmark per developer — average down-payment % and
-    installment years. Ordered easiest-first (lowest down payment)."""
+    """Financing benchmark per developer — average down payment and, where the
+    source publishes it, installment years.
+
+    Grouped by how complete a developer's terms are, and ordered easiest-first
+    *within* each group. Only Nawy publishes installment years, so a developer
+    seen only on Property Finder can never have them; ranking the two together
+    would compare a full plan against a partial one and call the partial one
+    better.
+    """
     down_payment = _down_payment()
     years = _installment_years()
 
@@ -461,26 +480,47 @@ def payment_terms(
             func.count(Project.id).label("projects"),
             func.avg(down_payment).label("avg_dp"),
             func.avg(years).label("avg_yrs"),
+            func.count(years).label("with_years"),
         )
         .join(Project, Project.developer_id == Developer.id)
         .where(down_payment.isnot(None))
         .group_by(Developer.id, Developer.name)
+        # Suppressed, not quietly averaged: a mean over one project is not a
+        # benchmark, and the row would read as one.
         .having(func.count(Project.id) >= min_projects)
         .order_by(func.avg(down_payment).asc()),
         source,
         zone,
         dedup,
-    ).limit(limit)
+    )
 
-    results = [
+    rows = [
         PaymentTermsRow(
             developer=name,
             projects=projects,
             avg_down_payment_pct=round(float(dp), 1) if dp is not None else None,
             avg_installment_years=round(float(yr), 1) if yr is not None else None,
+            terms_completeness=(
+                FULL_TERMS if with_years else DOWN_PAYMENT_ONLY
+            ),
         )
-        for name, projects, dp, yr in session.execute(stmt).all()
+        for name, projects, dp, yr, with_years in session.execute(stmt).all()
     ]
+
+    # Ordered by completeness first, so the list never implies that a developer
+    # publishing only a down payment beats one publishing a whole plan. Within a
+    # group the order is easiest-first, which is the comparison that means
+    # something.
+    # `completeness` exists because the groups are unbalanced: with more
+    # full-terms developers than `limit` allows, the smaller group would be
+    # reported in `segments` and be unreachable in `results`.
+    if completeness:
+        results = [r for r in rows if r.terms_completeness == completeness][:limit]
+    else:
+        results = [r for r in rows if r.terms_completeness == FULL_TERMS][:limit]
+        results += [r for r in rows if r.terms_completeness == DOWN_PAYMENT_ONLY][
+            : max(0, limit - len(results))
+        ]
 
     market = _scoped(
         select(func.avg(down_payment), func.avg(years)).where(down_payment.isnot(None)),
@@ -489,6 +529,12 @@ def payment_terms(
         dedup,
     )
     mdp, myr = session.execute(market).one()
+    segments = {
+        FULL_TERMS: sum(1 for r in rows if r.terms_completeness == FULL_TERMS),
+        DOWN_PAYMENT_ONLY: sum(
+            1 for r in rows if r.terms_completeness == DOWN_PAYMENT_ONLY
+        ),
+    }
     return PaymentTermsResponse(
         meta=_meta(
             session,
@@ -504,5 +550,12 @@ def payment_terms(
         source=source,
         market_avg_down_payment_pct=round(float(mdp), 1) if mdp is not None else None,
         market_avg_installment_years=round(float(myr), 1) if myr is not None else None,
+        segments=segments,
+        note=(
+            "Grouped by terms_completeness, easiest-first within each group. "
+            "Only Nawy publishes installment years, so a developer seen only on "
+            "Property Finder cannot reach down_payment_and_installments — that is "
+            "missing data, not a worse plan. Do not rank across the two groups."
+        ),
         results=results,
     )

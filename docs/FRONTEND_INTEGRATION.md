@@ -274,9 +274,12 @@ export interface WhitespaceRow {
 
 export interface PaymentTermsRow {
   developer: string
+  /** Sample size behind the averages. Never show an average without it. */
   projects: number
   avg_down_payment_pct: number | null
+  /** null = the source does not publish it. Never render as 0. */
   avg_installment_years: number | null
+  terms_completeness: 'down_payment_and_installments' | 'down_payment_only'
 }
 
 // ---- POST /chat ----
@@ -394,6 +397,11 @@ Two of these need a caveat in the UI, not just in this document:
 - **`payment-terms`** is derived from whatever each source publishes. Only Nawy
   exposes installment years, so `avg_installment_years` is `null` for a
   Property-Finder-only developer. That is missing data, not a zero-year plan.
+  **Render the two `terms_completeness` groups as separate sections.** The API
+  orders easiest-first *within* each group and never across them, because a
+  developer publishing only a down payment would otherwise outrank one
+  publishing a whole plan. `segments` counts each group; `?completeness=` fetches
+  one on its own.
 
 ### Change feed
 

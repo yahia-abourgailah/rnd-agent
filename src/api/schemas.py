@@ -144,10 +144,19 @@ class WhitespaceResponse(BaseModel):
 
 
 class PaymentTermsRow(BaseModel):
+    """One developer's published financing, with the sample it averages."""
+
     developer: str
+    #: Projects behind the averages. An average without its sample size is
+    #: not a benchmark.
     projects: int
     avg_down_payment_pct: float | None
+    #: None means the source does not publish installment years — only Nawy
+    #: does. Rendering it as 0 turns absent information into a claim.
     avg_installment_years: float | None
+    #: down_payment_and_installments | down_payment_only. Do not compare
+    #: across the two: one is a full plan, the other a fragment of one.
+    terms_completeness: str
 
 
 class PaymentTermsResponse(BaseModel):
@@ -155,6 +164,12 @@ class PaymentTermsResponse(BaseModel):
     source: str | None
     market_avg_down_payment_pct: float | None
     market_avg_installment_years: float | None
+    #: {terms_completeness: developers}, before `limit` truncates the list —
+    #: so a caller can see how much of the market each group represents.
+    segments: dict[str, int] = Field(default_factory=dict)
+    note: str
+    #: Grouped by completeness, easiest-first within each group. The order is
+    #: not a ranking across groups.
     results: list[PaymentTermsRow]
 
 
