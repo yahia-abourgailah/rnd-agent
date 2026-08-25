@@ -157,6 +157,39 @@ class WhitespaceResponse(BaseModel):
     results: list[WhitespaceRow]
 
 
+class ProductGapRow(BaseModel):
+    """One (property type, price band) pair, compared against the market."""
+
+    property_type: str
+    price_band: str
+    #: Projects in this zone offering it. 0 is what makes it a gap.
+    projects_here: int
+    #: Zones offering it anywhere, including this one. The higher this is, the
+    #: more established the product and the sharper the question its absence
+    #: raises.
+    zones_offering: int
+    projects_market: int
+    #: gap | present
+    status: str
+
+
+class ProductGapsResponse(BaseModel):
+    meta: MetaOut
+    zone: str
+    source: str | None
+    #: Projects in the zone. A gap in a zone with four projects means much less
+    #: than one in a zone with four hundred.
+    projects_in_zone: int
+    #: Combinations offered in at least `min_zones` zones — what "the market
+    #: has proven" means for this response.
+    established_combinations: int
+    gaps: int
+    note: str
+    #: Gaps first, most widely proven first; present combinations after, as
+    #: context.
+    results: list[ProductGapRow]
+
+
 class PaymentTermsRow(BaseModel):
     """One developer's published financing, with the sample it averages."""
 

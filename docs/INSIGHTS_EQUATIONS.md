@@ -340,6 +340,56 @@ listings cannot top the ranking on noise.
 
 ---
 
+## `GET /insights/product-gaps`
+
+**Answers:** what this zone does not offer that the market elsewhere does.
+
+```
+cells        = { (zone, type, band) : p ∈ S, type ∈ p.property_types, p.min_price ≠ null }
+established  = { (type, band) : | zones offering it | ≥ min_zones }
+
+status(type, band) = gap      if this zone has none
+                     present  otherwise
+```
+
+"Few developers here" is far less actionable than "nobody here sells a 10–20M
+townhouse, and eleven other zones do". Reported at the product level: property
+type against price band.
+
+**An empty cell alone means nothing.** 84% of the zone × type × band grid is
+empty because most products only suit some places, so only combinations the
+market has proven — offered in `min_zones` zones or more — are compared. Gaps are
+returned first, most widely proven first; present combinations follow as context.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `zone` | **required** | The zone to examine |
+| `source` | — | Restrict to one source |
+| `min_zones` | `5` | Zones a combination must appear in to count as established |
+| `dedup` | `true` | Count unique projects |
+| `limit` | `40` | Rows returned, 1–200 |
+
+```json
+{ "zone": "Ras El Hekma", "projects_in_zone": 180,
+  "established_combinations": 48, "gaps": 19,
+  "results": [ { "property_type": "villa", "price_band": "under 5M",
+                 "projects_here": 0, "zones_offering": 15,
+                 "projects_market": 40, "status": "gap" } ] }
+```
+
+> **What it can't tell you.** A gap says a product is *unserved* here, not that
+> it would *sell*. New Cairo has no chalets — an inland zone missing a coastal
+> product, which is a mismatch, not an opportunity. Ras El Hekma having no
+> villa, townhouse or studio under 5M is a genuine observation about a zone with
+> no entry-level product at all. Telling the two apart is judgement; the demand
+> signal that would decide it needs absorption data, which needs snapshot
+> history.
+>
+> Priced projects only, since a project with no price has no band — coverage is
+> in the envelope.
+
+---
+
 ## `GET /insights/payment-terms`
 
 **Answers:** how aggressively each developer is financing — the benchmark a

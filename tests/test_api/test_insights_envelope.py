@@ -58,6 +58,16 @@ def _insights_paths() -> list[str]:
     return sorted(r.path for r in walk(app) if r.path.startswith("/insights/"))
 
 
+#: Parameters an endpoint requires before it will answer at all. Supplied by
+#: the parametrised tests so a required argument does not read as a missing
+#: envelope.
+REQUIRED_PARAMS = {"/insights/product-gaps": {"zone": "New Cairo"}}
+
+
+def _required(path: str) -> dict:
+    return dict(REQUIRED_PARAMS.get(path, {}))
+
+
 @pytest.fixture
 def client():
     app.dependency_overrides[require_api_key] = lambda: None
@@ -69,20 +79,21 @@ def client():
 def test_all_insights_endpoints_are_covered():
     """A new endpoint must not slip past the parametrised tests below.
 
-    Eight paths for seven calculations: /market-share is a deprecated alias of
+    Nine paths for eight calculations: /market-share is a deprecated alias of
     /listing-share and both are served for one release. When the old name is
-    retired this drops to seven.
+    retired this drops to eight.
     """
     paths = _insights_paths()
 
-    assert len(paths) == 8
+    assert len(paths) == 9
     assert "/insights/market-share" in paths
     assert "/insights/listing-share" in paths
+    assert "/insights/product-gaps" in paths
 
 
 @pytest.mark.parametrize("path", _insights_paths())
 def test_every_insights_response_carries_an_envelope(client, path):
-    response = client.get(path)
+    response = client.get(path, params=_required(path))
 
     assert response.status_code == 200, response.text
     meta = response.json()["meta"]
@@ -94,7 +105,7 @@ def test_every_insights_response_carries_an_envelope(client, path):
 @pytest.mark.parametrize("path", _insights_paths())
 def test_every_endpoint_declares_a_formula_version(client, path):
     """So a moved number can be told apart from a moved market."""
-    version = client.get(path).json()["meta"]["formula_version"]
+    version = client.get(path, params=_required(path)).json()["meta"]["formula_version"]
 
     assert version in FORMULA_VERSIONS.values()
     assert version.endswith("-v1")
@@ -104,8 +115,12 @@ def test_every_endpoint_declares_a_formula_version(client, path):
 def test_the_envelope_reports_the_dedup_setting_it_ran_under(client, path):
     """Two charts disagreeing is expected when one deduped and one did not; the
     envelope is where a reader finds that out."""
-    assert client.get(path, params={"dedup": "false"}).json()["meta"]["dedup"] is False
-    assert client.get(path).json()["meta"]["dedup"] is True
+    assert (
+        client.get(path, params=_required(path) | {"dedup": "false"})
+        .json()["meta"]["dedup"]
+        is False
+    )
+    assert client.get(path, params=_required(path)).json()["meta"]["dedup"] is True
 
 
 def test_no_snapshots_reports_unknown_freshness_not_stale(client):

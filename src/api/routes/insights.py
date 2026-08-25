@@ -16,6 +16,7 @@ from api.calculations import (
 )
 from api.dependencies import get_session
 from api.envelope import meta_for
+from api.product_gaps import DEFAULT_MIN_ZONES, GAP, Combination, find_gaps
 from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
 from api.schemas import (
     DeliveryPipelineResponse,
@@ -27,6 +28,8 @@ from api.schemas import (
     PaymentTermsRow,
     PriceBracketRow,
     PriceDistributionResponse,
+    ProductGapRow,
+    ProductGapsResponse,
     PropertyMixResponse,
     PropertyTypeRow,
     WhitespaceResponse,
@@ -637,4 +640,123 @@ def payment_terms(
             "missing data, not a worse plan. Do not rank across the two groups."
         ),
         results=results,
+    )
+
+
+def _product_cells(session, source, dedup, zone=None):
+    """(zone, property_type, price_band, projects) over priced projects.
+
+    One row per (project, type) pair before grouping, because a project offering
+    villas and townhouses belongs in both cells.
+    """
+    bracket = case(
+        *(
+            (Project.min_price < upper, name)
+            for name, upper in PRICE_BRACKETS
+            if upper is not None
+        ),
+        else_=PRICE_BRACKETS[-1][0],
+    ).label("price_band")
+    ptype = func.unnest(Project.property_types).label("property_type")
+
+    return _scoped(
+        join_areas(
+            select(
+                canonical_area_name().label("zone"),
+                ptype,
+                bracket,
+                Project.id,
+            ).select_from(Project)
+        ).where(Project.min_price.isnot(None)),
+        source,
+        zone,
+        dedup,
+        areas_joined=True,
+    ).subquery()
+
+
+@router.get("/product-gaps", response_model=ProductGapsResponse)
+def product_gaps(
+    zone: str = Query(..., description="The zone to examine. Required."),
+    source: str | None = Query(None, description="Filter by source name"),
+    min_zones: int = Query(
+        DEFAULT_MIN_ZONES,
+        ge=2,
+        description="Zones a combination must appear in to count as established.",
+    ),
+    dedup: bool = Query(True, description="Count unique (deduped) projects only"),
+    limit: int = Query(40, ge=1, le=200),
+    session: Session = Depends(get_session),
+) -> ProductGapsResponse:
+    """What this zone does not offer that the market elsewhere does.
+
+    "Few developers here" is far less actionable than "nobody here sells a
+    10-20M townhouse, and twelve other zones do". Reported at the product level:
+    property type against price band.
+
+    An empty cell alone means nothing — 84% of the zone x type x band grid is
+    empty, because most products only suit some places. Only combinations the
+    market has proven in `min_zones` or more zones are compared.
+    """
+    cells = _product_cells(session, source, dedup)
+    market_rows = session.execute(
+        select(
+            cells.c.property_type,
+            cells.c.price_band,
+            func.count(func.distinct(cells.c.zone)),
+            func.count(cells.c.id),
+        )
+        .group_by(cells.c.property_type, cells.c.price_band)
+        .having(func.count(func.distinct(cells.c.zone)) >= min_zones)
+    ).all()
+
+    local = _product_cells(session, source, dedup, zone=zone)
+    here = {
+        (ptype, band): count
+        for ptype, band, count in session.execute(
+            select(local.c.property_type, local.c.price_band, func.count(local.c.id))
+            .group_by(local.c.property_type, local.c.price_band)
+        ).all()
+    }
+    projects_in_zone = (
+        session.scalar(_scoped(select(func.count(Project.id)), source, zone, dedup)) or 0
+    )
+
+    rows = find_gaps(
+        [
+            Combination(
+                property_type=ptype,
+                price_band=band,
+                zones_offering=zones_offering,
+                projects_market=projects_market,
+            )
+            for ptype, band, zones_offering, projects_market in market_rows
+        ],
+        here,
+    )
+    gaps = sum(1 for row in rows if row.status == GAP)
+
+    return ProductGapsResponse(
+        meta=_meta(
+            session,
+            "product-gaps",
+            source,
+            dedup,
+            zone=zone,
+            included_where=Project.min_price.isnot(None),
+            reason="no published price, so no price band",
+        ),
+        zone=zone,
+        source=source,
+        projects_in_zone=projects_in_zone,
+        established_combinations=len(rows),
+        gaps=gaps,
+        note=(
+            "A gap is a combination offered in at least "
+            f"{min_zones} zones and absent here. It says the product is unserved "
+            "in this zone, NOT that it would sell: an inland zone with no chalets "
+            "is a mismatch, not an opportunity. Demand needs absorption data, "
+            "which needs snapshot history."
+        ),
+        results=[ProductGapRow(**row.__dict__) for row in rows[:limit]],
     )

@@ -29,6 +29,7 @@ FORMULA_VERSIONS: dict[str, str] = {
     "delivery-pipeline": "delivery-pipeline-v1",
     "whitespace": "whitespace-v1",
     "payment-terms": "payment-terms-v1",
+    "product-gaps": "product-gaps-v1",
 }
 
 #: Fields whose name described something other than what they hold, and what
