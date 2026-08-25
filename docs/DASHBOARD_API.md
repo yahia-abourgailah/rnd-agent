@@ -84,6 +84,16 @@ no zone parameter and returned national figures for a zone-filtered request.
 Old and new are served together with identical values; see
 [`FRONTEND_INTEGRATION.md`](FRONTEND_INTEGRATION.md) for the full table.
 
+## Changed 2026-08-25 — `is_launch` means launch
+
+It previously flagged every under-construction Property Finder project, so
+anything counting launches was reporting open inventory — roughly ten times
+the real figure. New Cairo's `launches` goes **102 → 11**;
+`/projects?is_launch=true` returns **67** rather than ~590.
+
+Nothing about the response *shape* changed. If a chart's launch numbers drop,
+that is this.
+
 ## Common query parameters
 - `source` — `nawy` or `property_finder`. Omit for the combined market.
 - `dedup` — `true` (default) counts unique deduped projects; `false` gives raw per-source rows (with cross-source duplicates).

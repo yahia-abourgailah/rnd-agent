@@ -9,7 +9,7 @@ It is generated from the live database, not from the models.
 **Engine:** PostgreSQL 16 (`pgvector/pgvector:pg16` image; the `vector`
 extension is enabled but not yet used by any table).
 **Schema:** `public`.
-**Migrations:** Alembic. Current head `f8a9b0c1d2e3`. The `alembic_version`
+**Migrations:** Alembic. Current head `a9b0c1d2e3f4`. The `alembic_version`
 table records it — **never edit it by hand**.
 
 ---
@@ -200,7 +200,7 @@ Index: `canonical_id`.
 | `min_price` | float8 | yes | **Entry price** — the cheapest listed unit, EGP. NULL for 41% of rows. |
 | `currency` | varchar(8) | yes | Always `EGP` today. |
 | `property_types` | text[] | no | Lowercase, no spaces (enforced). Can be empty. |
-| `is_launch` | boolean | no | Currently marketed as a launch. |
+| `is_launch` | boolean | no | **Narrowed 2026-08-25.** Nawy: on its curated new-launches page. Property Finder: construction not started. 99 rows, 98 unique through canonical. |
 | `delivery_date` | varchar(64) | yes | **Exactly four digits or NULL** (enforced). A year, not a date. |
 | `image_url` | text | yes | |
 | `description` | text | yes | |

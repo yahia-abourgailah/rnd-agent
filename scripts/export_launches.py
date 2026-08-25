@@ -3,13 +3,13 @@
     python scripts/export_launches.py                    # launches only
     python scripts/export_launches.py --scope inventory  # everything on sale
 
-Two scopes, because projects.is_launch does not mean launch.
+Two scopes. is_launch now means launch — it was narrowed on 2026-08-25, having
+previously flagged every under-construction Property Finder project.
 
-    launch     Nawy's curated new-launches page, plus Property Finder projects
-               whose construction has not started. ~98 projects.
-    inventory  Everything projects.is_launch flags, which on the Property Finder
-               side is every under-construction project. ~952 — open inventory,
-               not launches.
+    launch     projects.is_launch — Nawy's curated new-launches page, plus
+               Property Finder projects yet to break ground. ~98 projects.
+    inventory  Those plus everything under construction. ~952 — open
+               inventory, not launches.
 
 Property Finder publishes no launch signal at all: constructionPhase only ever
 holds under_construction, completed or not_started, salesStartDate is never
@@ -41,11 +41,12 @@ from db.engine import session_scope
 #: is_launch flag at face value, which on Property Finder means under
 #: construction.
 SCOPES = {
-    "launch": (
+    "launch": "p.is_launch",
+    "inventory": (
         "(s.name = 'nawy' AND p.is_launch) OR "
-        "(s.name = 'property_finder' AND p.raw->>'constructionPhase' = 'not_started')"
+        "(s.name = 'property_finder' AND p.raw->>'constructionPhase' "
+        "IN ('not_started', 'under_construction'))"
     ),
-    "inventory": "p.is_launch",
 }
 
 #: How each row qualified, so a reader can tell a curated launch from a
@@ -56,7 +57,9 @@ SIGNAL = (
     "     WHEN s.name = 'property_finder' "
     "          AND p.raw->>'constructionPhase' = 'not_started' "
     "          THEN 'Property Finder: construction not started' "
-    "     WHEN p.is_launch THEN 'Property Finder: under construction' END"
+    "     WHEN s.name = 'property_finder' "
+    "          AND p.raw->>'constructionPhase' = 'under_construction' "
+    "          THEN 'Property Finder: under construction' END"
 )
 
 #: One row per real launch. Attributes come from the canonical row; the source

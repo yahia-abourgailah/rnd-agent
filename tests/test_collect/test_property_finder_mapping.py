@@ -35,12 +35,32 @@ def test_completed_developments_are_not_counted_as_launches(projects):
         assert pf.map_project(raw).is_launch is False
 
 
-def test_under_construction_projects_are_launches(projects):
+def test_under_construction_projects_are_not_launches(projects):
+    """A project being built is open inventory, not a launch. Flagging the
+    whole under_construction set marked 934 of 1,354 Property Finder projects
+    as launches — roughly ten times the real figure."""
     building = [p for p in projects if p.get("constructionPhase") == "under_construction"]
-    assert building
+    assert building, "fixture no longer contains an under-construction project"
 
     for raw in building:
+        assert pf.map_project(raw).is_launch is False
+
+
+def test_projects_yet_to_break_ground_are_launches(projects):
+    """The closest signal Property Finder offers: construction not started."""
+    not_started = [p for p in projects if p.get("constructionPhase") == "not_started"]
+
+    for raw in not_started:
         assert pf.map_project(raw).is_launch is True
+
+
+def test_a_sold_out_project_is_never_a_launch():
+    """salesPhase is null on all but eleven sold-out projects, so the old
+    fallback — treating its presence as a launch signal — flagged exactly the
+    projects that had finished selling."""
+    raw = {"id": "x", "title": "Sold Out Compound", "salesPhase": "sold_out"}
+
+    assert pf.map_project(raw).is_launch is False
 
 
 def test_not_every_row_is_a_launch(projects):

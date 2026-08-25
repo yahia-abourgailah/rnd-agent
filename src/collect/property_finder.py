@@ -100,22 +100,31 @@ async def fetch_projects(fetcher: Fetcher, limit: int | None = None) -> list[dic
 # --------------------------------------------------------------------------- #
 # Mapping (pure — unit-testable without network)
 # --------------------------------------------------------------------------- #
-#: constructionPhase values that mean the project is still coming to market.
-_LAUNCH_PHASES = {"pre_launch", "launch", "under_construction", "off_plan"}
+#: The only constructionPhase value that means "not yet built". Property Finder
+#: publishes no launch signal — the field only ever holds under_construction,
+#: completed or not_started, salesStartDate is never populated and
+#: constructionProgress is always null — so this is the closest proxy available.
+#:
+#: It was previously {pre_launch, launch, under_construction, off_plan}. Three of
+#: those values do not exist in the feed, so the set reduced to
+#: under_construction and flagged every project being built: 934 of 1,354, which
+#: is open inventory rather than launches.
+_LAUNCH_PHASES = {"not_started"}
 
 
 def _is_launch(raw: dict) -> bool:
-    """Whether this project still counts as a launch.
+    """Whether this project has not started construction.
 
-    The feed is called "new-projects" but carries completed developments too —
-    Mountain View Hyde Park sits there with constructionPhase "completed" and a
-    2023 delivery date. Flagging the whole feed as launches inflated every
-    launch count with projects that came to market years ago.
+    Narrower than "on sale". The feed is called "new-projects" but carries
+    finished developments too — Mountain View Hyde Park sits there with
+    constructionPhase "completed" and a 2023 delivery — and it carries far more
+    that are simply mid-build.
     """
     phase = (raw.get("constructionPhase") or "").strip().lower()
-    if phase:
-        return phase in _LAUNCH_PHASES
-    return raw.get("salesPhase") is not None
+    # No fallback: salesPhase is null on all but eleven sold-out projects, so
+    # treating its presence as a launch signal would flag exactly the projects
+    # that are finished selling.
+    return phase in _LAUNCH_PHASES
 
 
 def _slug_from_share_url(share_url: str | None) -> str | None:

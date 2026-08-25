@@ -117,7 +117,7 @@ its projects pooled.
 ```
 projects_z   = | S_z |
 developers_z = | distinct p.developer |
-launches_z   = | { p ∈ S_z : p.is_launch } |
+launches_z   = | { p ∈ S_z : p.is_launch } |     see the note below
 median_entry_price_z = P50( p.min_price )   (with lowest_ and highest_ from the same column)
 ```
 
@@ -127,6 +127,13 @@ round to whole EGP.
 The four columns map onto four different questions: **activity** (projects),
 **competition** (distinct developers), **momentum** (launches), and **price
 band** (min–median–max).
+
+**`launches` fell sharply on 2026-08-25** and the old figure was wrong.
+`is_launch` had mapped every under-construction Property Finder project to a
+launch — 934 of its 1,354 — so the column counted open inventory. It now means
+Nawy's curated new-launches page, or Property Finder construction not yet
+started. New Cairo went 102 → 11. Property Finder publishes no launch signal at
+all, so "not yet built" is the closest proxy available.
 
 | Parameter | Default | Effect |
 |---|---|---|
