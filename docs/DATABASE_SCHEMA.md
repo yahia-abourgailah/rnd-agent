@@ -367,6 +367,22 @@ One subtlety if you also select the city: use
 `coalesce(ca.city, a.city)`. A canonical area with a NULL city is a real answer,
 and coalescing falls back to the duplicate's city, which splits the zone again.
 
+### Invariants, checked every run
+
+`scripts/dedup.py` asserts the following after every pass and **exits 1** if
+any fails, so a scheduler treats a broken catalogue as a failed run:
+
+- no row points at a canonical that does not exist
+- no canonical chains — a duplicate's canonical is never itself a duplicate
+- no row is its own canonical
+- canonical + duplicates accounts for every row, per entity
+- per-source project count does not move more than ±10% run-over-run
+- no single developer holds more than 25% of all projects (over-merge signal)
+
+Drift is compared **within a source**, not globally: the sources run on
+different cadences, so a global comparison flags every run in which only one
+source collected.
+
 ### Refresh timing
 
 `canonical_id` is recomputed from scratch by a dedup pass that runs after

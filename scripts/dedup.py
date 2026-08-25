@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from db import repository as repo
+from db.dedup_checks import check_dedup
 from dedup import matcher, resolver
 from dedup.normalize import normalize_area_name
 
@@ -28,7 +29,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logger = logging.getLogger("dedup")
 
 
-def run(threshold: int) -> None:
+def run(threshold: int) -> list:
     # 1. Developers
     developers = repo.all_developers()
     dev_clusters = matcher.cluster_entities(developers, threshold=threshold)
@@ -74,12 +75,23 @@ def run(threshold: int) -> None:
         len(areas) - len(area_map), len(areas),
     )
 
+    # 4. Assert what dedup was supposed to achieve. Every insight endpoint
+    # filters on canonical_id, so a broken link changes published numbers
+    # without raising anything.
+    violations = check_dedup()
+    for violation in violations:
+        logger.error("INVARIANT %s", violation)
+    return violations
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--threshold", type=int, default=matcher.DEFAULT_THRESHOLD)
     args = parser.parse_args()
-    run(args.threshold)
+    violations = run(args.threshold)
+    # Non-zero so a scheduler treats a broken catalogue as the failure it is,
+    # rather than a green run that quietly serves wrong numbers.
+    sys.exit(1 if violations else 0)
 
 
 if __name__ == "__main__":

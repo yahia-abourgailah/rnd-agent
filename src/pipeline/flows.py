@@ -8,6 +8,7 @@ from collect.registry import get_collector_class
 from collect.report import RunReport, StopReason, evaluate
 from collect.snapshot import delisted_snapshots, snapshots_for
 from db import repository as repo
+from db.dedup_checks import check_dedup
 from dedup import matcher, resolver
 from dedup.normalize import normalize_area_name
 from pipeline.tasks import (
@@ -135,7 +136,7 @@ async def collect_source(
 
 
 @flow(name="dedup-catalogue")
-def dedup_catalogue(threshold: int = matcher.DEFAULT_THRESHOLD) -> dict[str, int]:
+def dedup_catalogue(threshold: int = matcher.DEFAULT_THRESHOLD) -> dict:
     """Link the same developer, project and area across sources.
 
     Runs after collection, never inside it: a source run rewrites
@@ -171,5 +172,18 @@ def dedup_catalogue(threshold: int = matcher.DEFAULT_THRESHOLD) -> dict[str, int
         "areas_merged": len(area_map),
         "projects_repointed": repointed,
     }
-    logger.info("dedup %s", merged)
+
+    # Checked after every dedup, not in CI alone: the invariants are about the
+    # live catalogue, and a broken link changes every published number without
+    # raising anything.
+    violations = check_dedup()
+    merged["violations"] = [str(v) for v in violations]
+    if violations:
+        logger.error(
+            "dedup stop_reason=invariant_violation count=%d %s",
+            len(violations),
+            merged,
+        )
+    else:
+        logger.info("dedup %s", merged)
     return merged
