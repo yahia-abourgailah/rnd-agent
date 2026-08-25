@@ -10,7 +10,7 @@ _NOISE = {
     "developments", "development", "developer", "developers",
     "properties", "property", "real", "estate", "for", "investment",
     "investments", "group", "holding", "holdings", "company", "co",
-    "egypt", "misr", "sae", "the", "and",
+    "egypt", "misr", "sae", "the", "and", "of",
 }
 _PAREN = re.compile(r"\([^)]*\)")
 _NON_ALNUM = re.compile(r"[^a-z0-9\s]")
@@ -23,6 +23,17 @@ _ROMAN_TOKENS = {
     "i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5",
     "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10",
 }
+
+# Ordinals arrive in both notations for the same place — "6th of October City"
+# and "6 October City" are one zone, as are "5th Settlement" and "5 Settlement".
+# Folded for the same reason Roman numerals are: the number is the identity, the
+# suffix is spelling.
+_ORDINAL = re.compile(r"^(\d+)(st|nd|rd|th)$")
+
+
+def _fold_ordinal(token: str) -> str:
+    match = _ORDINAL.match(token)
+    return match.group(1) if match else token
 
 
 #: Area-only noise. Kept separate from _NOISE on purpose: "city" as a shared
@@ -45,7 +56,9 @@ def _normalize(name: str | None, noise: set[str]) -> str:
     text = _PAREN.sub(" ", name.lower())
     text = _NON_ALNUM.sub(" ", text)
     all_tokens = [
-        _ROMAN_TOKENS.get(t, t) for t in _SPACES.sub(" ", text).strip().split(" ") if t
+        _fold_ordinal(_ROMAN_TOKENS.get(t, t))
+        for t in _SPACES.sub(" ", text).strip().split(" ")
+        if t
     ]
     tokens = [t for t in all_tokens if t not in noise]
     return " ".join(tokens or all_tokens)

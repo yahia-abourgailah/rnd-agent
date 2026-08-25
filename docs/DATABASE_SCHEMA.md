@@ -179,8 +179,10 @@ Index: `canonical_id`.
 Constraints: `CHECK (canonical_id IS NULL OR canonical_id <> id)`.
 Index: `canonical_id`.
 
-> 100 area rows resolve to **82 canonical areas**, of which **77 currently
+> 100 area rows resolve to **81 canonical areas**, of which **76 currently
 > have projects** — the other 5 are real zones nobody has listed in yet.
+> (82/77 until 2026-08-25, when the normaliser learned to fold ordinals and
+> merged "6 October City" into "6th of October City".)
 > Grouping by `areas.name` instead of the canonical name reports New Cairo at
 > 383 projects rather than 523, a 27% undercount. See §4.
 
@@ -344,7 +346,7 @@ SELECT count(*) FROM projects;
 ```
 
 The same applies to `developers` (877 rows → 652 real companies) and `areas`
-(100 rows → 82 canonical, 77 with projects).
+(100 rows → 81 canonical, 76 with projects).
 
 ### Resolving a zone name
 
