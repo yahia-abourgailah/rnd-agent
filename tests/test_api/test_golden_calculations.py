@@ -162,6 +162,9 @@ FORMULA_DIGESTS = {
     "calculations.bracket_distribution": "11875f335144e509",
     "calculations.round_money": "a749f12758d51e22",
     "calculations.round_rate": "4ac0226fad51ab4b",
+    "calculations.hhi": "8a9ffcb217850d88",
+    "calculations.classify_concentration": "1961a508f2637214",
+    "calculations.price_per_sqm": "de984ae8c11042d3",
     "whitespace._score": "79a3d44cc9c9f790",
     "whitespace.classify_competition": "2108cd55640767ea",
     "coverage.coverage_pct": "210ea0e52504b5a9",
@@ -174,6 +177,9 @@ _FORMULAS = {
     "calculations.bracket_distribution": calculations.bracket_distribution,
     "calculations.round_money": calculations.round_money,
     "calculations.round_rate": calculations.round_rate,
+    "calculations.hhi": calculations.hhi,
+    "calculations.classify_concentration": calculations.classify_concentration,
+    "calculations.price_per_sqm": calculations.price_per_sqm,
     "whitespace._score": whitespace._score,
     "whitespace.classify_competition": whitespace.classify_competition,
     "coverage.coverage_pct": coverage.coverage_pct,
@@ -212,3 +218,48 @@ def test_the_formula_has_not_changed_unnoticed(name):
 def test_every_formula_is_covered_by_the_guard():
     """A new formula must be registered, or it changes silently forever."""
     assert set(_FORMULAS) == set(FORMULA_DIGESTS)
+
+
+class TestConcentration:
+    def test_a_monopoly_scores_one(self):
+        """One developer holding everything. The whole point of the index:
+        `developers` reports 1 and calls it low competition."""
+        assert calculations.hhi([6]) == 1.0
+
+    def test_an_even_split_is_one_over_n(self):
+        """Ten developers with one project each: 10 x (0.1)^2 = 0.1."""
+        assert calculations.hhi([1] * 10) == 0.1
+
+    def test_a_hand_computed_skew(self):
+        """15/23, 4/23, 3/23, 1/23 squared and summed = 0.4726..., to 3 dp."""
+        assert calculations.hhi([15, 4, 3, 1]) == 0.474
+
+    def test_an_empty_zone_has_no_index(self):
+        """No projects is not a monopoly."""
+        assert calculations.hhi([]) is None
+        assert calculations.classify_concentration(None) is None
+
+    def test_band_boundaries(self):
+        assert calculations.classify_concentration(0.149) == "fragmented"
+        assert calculations.classify_concentration(0.15) == "moderate"
+        assert calculations.classify_concentration(0.249) == "moderate"
+        assert calculations.classify_concentration(0.25) == "concentrated"
+
+    def test_the_real_zones_that_motivated_this(self):
+        """Somabay: 4 developers, which reads as open until you see the index."""
+        somabay = calculations.hhi([15, 4, 3, 1])
+
+        assert calculations.classify_concentration(somabay) == "concentrated"
+
+
+class TestPricePerSqm:
+    def test_a_hand_computed_division(self):
+        assert calculations.price_per_sqm(3_000_000, 120) == 25_000.0
+
+    def test_a_zero_area_yields_nothing_rather_than_dividing(self):
+        """A zero area is a data error, not a free square metre."""
+        assert calculations.price_per_sqm(3_000_000, 0) is None
+
+    def test_a_missing_number_yields_nothing(self):
+        assert calculations.price_per_sqm(None, 120) is None
+        assert calculations.price_per_sqm(3_000_000, None) is None

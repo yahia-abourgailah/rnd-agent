@@ -119,7 +119,29 @@ projects_z   = | S_z |
 developers_z = | distinct p.developer |
 launches_z   = | { p ∈ S_z : p.is_launch } |     see the note below
 median_entry_price_z = P50( p.min_price )   (with lowest_ and highest_ from the same column)
+
+hhi_z                = Σ_d ( projects_d,z ÷ projects_z )²
+concentration        = fragmented   if hhi < 0.15
+                       moderate     if hhi < 0.25
+                       concentrated otherwise
+
+median_price_per_sqm_z = P50( unit.price ÷ unit.area_sqm )   over units with both
 ```
+
+**Competition is reported twice, because the intuitive measure is wrong.**
+`developers` counts companies; `hhi` — the Herfindahl-Hirschman index — measures
+how concentrated the zone is among them. Somabay has **4 developers and an HHI
+of 0.762**; South New Cairo has **1 developer and an HHI of 1.0**, a monopoly.
+A count alone reports both as uncrowded. The bands are the competition
+authorities' published thresholds rather than ones invented from this dataset.
+
+**`median_price_per_sqm` is the only price comparable across unit sizes**, and
+is reported alongside the absolute prices, never instead of them. A median
+rather than a range: roughly 1% of unit areas are wrong enough to put the
+extremes at 1 and 1,500,000 EGP/sqm, which a min/max would publish as fact.
+`units_measured` is the sample. Only Nawy publishes unit areas, so a
+Property-Finder-only zone reports `null` and `0` — missing data, not a zone
+without prices.
 
 Grouped by canonical zone name, ordered by project count descending. Prices
 round to whole EGP.

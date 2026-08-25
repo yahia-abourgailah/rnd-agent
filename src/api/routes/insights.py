@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from api.calculations import (
     PRICE_BRACKETS,
     bracket_distribution,
+    classify_concentration,
+    hhi,
     round_money,
     round_rate,
     share_pct,
@@ -33,7 +35,7 @@ from api.schemas import (
     ZonesResponse,
 )
 from api.whitespace import DEFAULT_COMPETITION_WEIGHT, ZoneStat, score_zones
-from db.tables import Developer, Project
+from db.tables import Developer, Project, Unit
 
 
 def _meta(
@@ -133,6 +135,72 @@ def listing_share(
     )
 
 
+def _developer_shares(
+    session, source, zone, dedup, zones: list[str]
+) -> dict[str, list[int]]:
+    """{zone: [projects per developer]}, the input HHI needs.
+
+    Fetched as counts and squared in Python rather than in SQL: the arithmetic
+    is the part worth testing, and the row count here is one per (zone,
+    developer) — small enough that the round trip costs nothing.
+    """
+    if not zones:
+        return {}
+    stmt = _scoped(
+        join_areas(
+            select(
+                canonical_area_name().label("zone"),
+                Project.developer_id,
+                func.count(Project.id).label("n"),
+            ).select_from(Project)
+        )
+        .where(Project.developer_id.isnot(None))
+        .group_by(canonical_area_name(), Project.developer_id),
+        source,
+        zone,
+        dedup,
+        areas_joined=True,
+    ).having(canonical_area_name().in_(zones))
+
+    shares: dict[str, list[int]] = {}
+    for name, _developer, count in session.execute(stmt).all():
+        shares.setdefault(name, []).append(count)
+    return shares
+
+
+def _median_price_per_sqm(
+    session, source, zone, dedup, zones: list[str]
+) -> dict[str, tuple[float | None, int]]:
+    """{zone: (median EGP/sqm, units behind it)}.
+
+    Median rather than a range: about 1% of unit areas are wrong enough to put
+    the extremes at 1 and 1,500,000 per sqm, which a min/max would report as
+    fact. Only Nawy publishes areas, so a Property-Finder-only zone gets nothing
+    — that is missing data, not a zone without prices.
+    """
+    if not zones:
+        return {}
+    per_sqm = Unit.price / func.nullif(Unit.unit_area_sqm, 0)
+    stmt = _scoped(
+        join_areas(
+            select(
+                canonical_area_name().label("zone"),
+                func.percentile_cont(0.5).within_group(per_sqm.asc()),
+                func.count(Unit.id),
+            ).select_from(Project)
+        )
+        .join(Unit, Unit.project_id == Project.id)
+        .where(Unit.price.isnot(None), Unit.unit_area_sqm > 0)
+        .group_by(canonical_area_name()),
+        source,
+        zone,
+        dedup,
+        areas_joined=True,
+    ).having(canonical_area_name().in_(zones))
+
+    return {name: (median, count) for name, median, count in session.execute(stmt).all()}
+
+
 @router.get("/zones", response_model=ZonesResponse)
 def zones(
     source: str | None = Query(None, description="Filter by source name"),
@@ -141,8 +209,13 @@ def zones(
     limit: int = Query(20, ge=1, le=100),
     session: Session = Depends(get_session),
 ) -> ZonesResponse:
-    """Per-zone summary: activity (projects), competition (distinct developers),
-    launches, and the price range. Reveals hotspots vs. open zones at a glance."""
+    """Per-zone summary: activity, competition, launches, prices.
+
+    Competition is reported two ways. `developers` is intuitive; `hhi` is
+    correct. A zone with 40 developers where one holds 60% of projects is not
+    competitive, and the count alone says it is — Somabay has 4 developers and
+    an HHI of 0.76.
+    """
     median = func.percentile_cont(0.5).within_group(Project.min_price.asc())
     stmt = _scoped(
         join_areas(
@@ -167,6 +240,11 @@ def zones(
         areas_joined=True,
     ).limit(limit)
 
+    rows = session.execute(stmt).all()
+    wanted = [name for name, *_ in rows]
+    shares = _developer_shares(session, source, zone, dedup, wanted)
+    per_sqm = _median_price_per_sqm(session, source, zone, dedup, wanted)
+
     results = [
         ZoneRow(
             zone=name,
@@ -180,10 +258,12 @@ def zones(
             min_price=round_money(minp),
             median_price=round_money(med),
             max_price=round_money(maxp),
+            hhi=(index := hhi(shares.get(name, []))),
+            concentration=classify_concentration(index),
+            median_price_per_sqm=round_money(per_sqm.get(name, (None, 0))[0]),
+            units_measured=per_sqm.get(name, (None, 0))[1],
         )
-        for name, city, projects, developers, launches, minp, med, maxp in (
-            session.execute(stmt).all()
-        )
+        for name, city, projects, developers, launches, minp, med, maxp in rows
     ]
     return ZonesResponse(
         meta=_meta(

@@ -237,6 +237,15 @@ export interface ZoneRow {
   projects: number
   developers: number
   launches: number
+  /** Herfindahl-Hirschman index 0..1 — how concentrated the zone is among
+   *  its developers. `developers` alone cannot show this. */
+  hhi: number | null
+  concentration: 'fragmented' | 'moderate' | 'concentrated' | null
+  /** Median EGP per sqm. Null for a Property-Finder-only zone: only Nawy
+   *  publishes unit areas. */
+  median_price_per_sqm: number | null
+  /** Units behind that median. 0 means no source measured any. */
+  units_measured: number
   lowest_entry_price: number | null
   median_entry_price: number | null
   highest_entry_price: number | null

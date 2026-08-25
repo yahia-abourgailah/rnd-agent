@@ -47,7 +47,16 @@ class FakeResult:
 
 
 class FakeSession:
-    """Returns one plausible row per endpoint so the renamed fields are populated."""
+    """Returns one plausible row per endpoint so the renamed fields are populated.
+
+    The rows are shaped for each endpoint's *main* query. /zones also issues two
+    supporting queries — per-developer counts for HHI, and unit prices per sqm —
+    whose rows have a different shape, so those get nothing rather than the main
+    rows unpacked into the wrong arity.
+    """
+
+    #: Fragments identifying the supporting queries, matched on compiled SQL.
+    _SUPPORTING = ("projects.developer_id, count", "units.price")
 
     def __init__(self, rows=()):
         self._rows = rows
@@ -61,6 +70,9 @@ class FakeSession:
         return FakeResult()
 
     def execute(self, stmt):
+        sql = str(stmt).lower()
+        if any(fragment in sql for fragment in self._SUPPORTING):
+            return FakeResult()
         return FakeResult(self._rows)
 
 

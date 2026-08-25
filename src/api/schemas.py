@@ -72,6 +72,20 @@ class ZoneRow(BaseModel):
     min_price: float | None
     median_price: float | None
     max_price: float | None
+    #: Herfindahl-Hirschman index, 0..1. How concentrated the zone is among its
+    #: developers, which `developers` alone cannot show: 40 developers with one
+    #: holding 60% is not a competitive zone.
+    hhi: float | None = None
+    #: fragmented (<0.15) | moderate (<0.25) | concentrated. Null when the zone
+    #: has no projects with a developer.
+    concentration: str | None = None
+    #: Median EGP per square metre — the only price comparable across unit
+    #: sizes. Median rather than a range: about 1% of unit areas are bad enough
+    #: to put the extremes between 1 and 1,500,000 per sqm.
+    median_price_per_sqm: float | None = None
+    #: Units behind that median. Only Nawy publishes areas, so this is far
+    #: smaller than `projects` and is null for a Property-Finder-only zone.
+    units_measured: int = 0
 
 
 class ZonesResponse(BaseModel):
