@@ -5,6 +5,13 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Float, case, cast, func, select
 from sqlalchemy.orm import Session
 
+from api.calculations import (
+    PRICE_BRACKETS,
+    bracket_distribution,
+    round_money,
+    round_rate,
+    share_pct,
+)
 from api.dependencies import get_session
 from api.envelope import meta_for
 from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
@@ -27,10 +34,6 @@ from api.schemas import (
 )
 from api.whitespace import DEFAULT_COMPETITION_WEIGHT, ZoneStat, score_zones
 from db.tables import Developer, Project
-
-
-def _round(value: float | None) -> float | None:
-    return round(value) if value is not None else None
 
 
 def _meta(
@@ -105,8 +108,8 @@ def listing_share(
             developer_id=str(dev_id),
             developer=name,
             projects=n,
-            listing_share_pct=round(100 * n / total, 2) if total else 0.0,
-            market_share_pct=round(100 * n / total, 2) if total else 0.0,
+            listing_share_pct=share_pct(n, total),
+            market_share_pct=share_pct(n, total),
         )
         for dev_id, name, n in session.execute(per_dev).all()
     ]
@@ -171,12 +174,12 @@ def zones(
             projects=projects,
             developers=developers,
             launches=launches,
-            lowest_entry_price=_round(minp),
-            median_entry_price=_round(med),
-            highest_entry_price=_round(maxp),
-            min_price=_round(minp),
-            median_price=_round(med),
-            max_price=_round(maxp),
+            lowest_entry_price=round_money(minp),
+            median_entry_price=round_money(med),
+            highest_entry_price=round_money(maxp),
+            min_price=round_money(minp),
+            median_price=round_money(med),
+            max_price=round_money(maxp),
         )
         for name, city, projects, developers, launches, minp, med, maxp in (
             session.execute(stmt).all()
@@ -199,9 +202,6 @@ def zones(
     )
 
 
-_PRICE_BRACKETS = ["under 5M", "5M–10M", "10M–20M", "20M–50M", "50M+"]
-
-
 @router.get("/price-distribution", response_model=PriceDistributionResponse)
 def price_distribution(
     source: str | None = Query(None, description="Filter by source name"),
@@ -210,12 +210,15 @@ def price_distribution(
     session: Session = Depends(get_session),
 ) -> PriceDistributionResponse:
     """How the market splits across price brackets (starting price, EGP)."""
+    # Built from PRICE_BRACKETS so the SQL and the Python cannot drift into
+    # disagreeing about where a boundary sits.
     bracket = case(
-        (Project.min_price < 5_000_000, "under 5M"),
-        (Project.min_price < 10_000_000, "5M–10M"),
-        (Project.min_price < 20_000_000, "10M–20M"),
-        (Project.min_price < 50_000_000, "20M–50M"),
-        else_="50M+",
+        *(
+            (Project.min_price < upper, name)
+            for name, upper in PRICE_BRACKETS
+            if upper is not None
+        ),
+        else_=PRICE_BRACKETS[-1][0],
     ).label("bracket")
     stmt = _scoped(
         select(bracket, func.count(Project.id))
@@ -228,12 +231,8 @@ def price_distribution(
     counts = dict(session.execute(stmt).all())
     total = sum(counts.values())
     results = [
-        PriceBracketRow(
-            bracket=b,
-            projects=counts.get(b, 0),
-            pct=round(100 * counts.get(b, 0) / total, 2) if total else 0.0,
-        )
-        for b in _PRICE_BRACKETS
+        PriceBracketRow(bracket=name, projects=projects, pct=pct)
+        for name, projects, pct in bracket_distribution(counts)
     ]
     return PriceDistributionResponse(
         meta=_meta(
@@ -404,8 +403,8 @@ def whitespace(
             city=z.city,
             projects=z.projects,
             developers=z.developers,
-            median_entry_price=_round(z.median_entry_price),
-            median_price=_round(z.median_entry_price),
+            median_entry_price=round_money(z.median_entry_price),
+            median_price=round_money(z.median_entry_price),
             competition=z.competition,
             opportunity_score=z.opportunity_score,
             rank_stability=z.rank_stability,
@@ -498,8 +497,8 @@ def payment_terms(
         PaymentTermsRow(
             developer=name,
             projects=projects,
-            avg_down_payment_pct=round(float(dp), 1) if dp is not None else None,
-            avg_installment_years=round(float(yr), 1) if yr is not None else None,
+            avg_down_payment_pct=round_rate(dp),
+            avg_installment_years=round_rate(yr),
             terms_completeness=(
                 FULL_TERMS if with_years else DOWN_PAYMENT_ONLY
             ),
@@ -548,8 +547,8 @@ def payment_terms(
             reason="no published down payment",
         ),
         source=source,
-        market_avg_down_payment_pct=round(float(mdp), 1) if mdp is not None else None,
-        market_avg_installment_years=round(float(myr), 1) if myr is not None else None,
+        market_avg_down_payment_pct=round_rate(mdp),
+        market_avg_installment_years=round_rate(myr),
         segments=segments,
         note=(
             "Grouped by terms_completeness, easiest-first within each group. "

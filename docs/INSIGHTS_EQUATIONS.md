@@ -11,7 +11,11 @@ calculations are, and where each one stops being trustworthy.
 | **Currency** | EGP |
 | **Sources** | Nawy, Property Finder |
 
-Source of truth: `src/api/insights.py` and `src/api/queries.py`.
+Source of truth: `src/api/calculations.py` (shares, price bands, rounding),
+`src/api/whitespace.py` (scoring), `src/api/coverage.py` (the envelope) and
+`src/api/queries.py` (scoping). Each formula is pinned by a digest in
+`tests/test_api/test_golden_calculations.py`, so changing one fails a test by
+name and forces a decision about `formula_version`.
 
 ---
 
