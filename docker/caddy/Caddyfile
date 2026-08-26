@@ -1,0 +1,29 @@
+# TLS termination for the insights API.
+#
+# The API authenticates with a shared secret sent as a request header. Over
+# plain HTTP that secret is readable by anything on the path between the CRM
+# and this host, so the API is never published directly — it listens only on
+# the compose network and this is the only way in.
+#
+# Caddy obtains and renews a Let's Encrypt certificate for API_DOMAIN on its
+# own; the only requirements are that the name resolves to this host and that
+# ports 80 and 443 reach this container.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+
+	# HSTS is not automatic; without it the first request of a session can
+	# still be made over http and downgraded.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	reverse_proxy api:8000
+}

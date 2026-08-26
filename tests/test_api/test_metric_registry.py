@@ -107,6 +107,6 @@ def test_the_glossary_is_still_behind_the_api_key():
     app.dependency_overrides.clear()
     from config.settings import settings
 
-    if not settings.api_key:
-        pytest.skip("auth disabled locally without API_KEY")
+    if not settings.api_credentials:
+        pytest.skip("auth disabled locally without API_KEY / API_KEYS")
     assert TestClient(app).get("/insights/glossary").status_code == 401

@@ -16,7 +16,7 @@ what the errors mean, and which numbers are safe to put in front of a client.
 
 | | Base URL |
 |---|---|
-| Production | `https://<fill-in>` |
+| Production | `https://<API_DOMAIN>` — HTTPS only; plain HTTP redirects |
 | Local (ours) | `http://127.0.0.1:8000` |
 
 Interactive Swagger is at `<base>/docs` and the machine-readable spec at
@@ -33,6 +33,11 @@ change at least once.
 
 Every endpoint except `GET /health` requires a shared secret in the `X-API-Key`
 header.
+
+**Your key is yours alone.** Each caller gets its own named key, so the CRM's
+key can be rotated without touching anyone else's, and a refused request names
+which client was refused. Ask for one rather than reusing a key you were shown
+somewhere else — a key used by two systems cannot be rotated by either.
 
 ```http
 GET /insights/market-share?limit=5

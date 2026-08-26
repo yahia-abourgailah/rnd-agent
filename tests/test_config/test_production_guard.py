@@ -12,7 +12,7 @@ from config.settings import Settings
 
 SAFE = {
     "env": "production",
-    "api_key": "a-strong-shared-secret",
+    "api_key": "a-shared-secret-long-enough-to-be-unguessable",
     "cors_origins": "https://crm.example.com",
     "database_url": "postgresql+psycopg://app:s3cret@host/db",
     "database_readonly_url": "postgresql+psycopg://ro:s3cret@host/db",
@@ -27,9 +27,9 @@ def test_a_correct_production_config_starts():
     _settings().assert_production_ready()
 
 
-def test_an_empty_api_key_refuses_to_start():
+def test_no_configured_key_at_all_refuses_to_start():
     """The failure that served the whole catalogue openly."""
-    with pytest.raises(RuntimeError, match="API_KEY is empty"):
+    with pytest.raises(RuntimeError, match="No API keys are configured"):
         _settings(api_key="").assert_production_ready()
 
 
@@ -86,4 +86,24 @@ def test_the_read_only_role_is_checked_for_the_fallback_too():
     with pytest.raises(RuntimeError, match="DATABASE_READONLY_URL"):
         _settings(
             database_readonly_url="postgresql+psycopg://ro:ro_local_dev@host/db"
+        ).assert_production_ready()
+
+
+def test_a_short_key_refuses_to_start():
+    """32 characters of entropy is unguessable; 8 is a weekend of requests."""
+    with pytest.raises(RuntimeError, match="shorter than"):
+        _settings(api_key="", api_keys="crm:sk_short").assert_production_ready()
+
+
+def test_a_named_key_satisfies_the_guard_on_its_own():
+    _settings(
+        api_key="", api_keys="crm:a-shared-secret-long-enough-to-be-unguessable"
+    ).assert_production_ready()
+
+
+def test_the_weak_key_is_named_so_you_know_which_to_rotate():
+    with pytest.raises(RuntimeError, match="reports"):
+        _settings(
+            api_key="",
+            api_keys="crm:a-shared-secret-long-enough-to-be-unguessable,reports:short",
         ).assert_production_ready()

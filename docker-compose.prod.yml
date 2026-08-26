@@ -2,16 +2,17 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
 # Because it names files explicitly with -f, docker-compose.override.yml is
-# NOT loaded — so postgres/redis stay unexposed (no host ports).
+# NOT loaded — so postgres, redis and the API stay unexposed (no host ports).
 #
 # Differences from dev:
 #   - restart: always so services recover after a crash/reboot.
 #   - ENV=production, which makes settings.assert_production_ready refuse to
-#     start without an API key, without a read-only chatbot role, or with a
-#     wildcard CORS origin.
-#   - The API is published on the loopback interface only. It authenticates
-#     with a shared key sent as a header, so it must be fronted by a TLS
-#     terminator (nginx/Caddy) rather than reached over plain HTTP.
+#     start without an API key, without a read-only chatbot role, with a
+#     wildcard CORS origin, or on the compose fallback passwords.
+#   - Caddy terminates TLS in front of the API and is the only published
+#     service. The API is reachable on the compose network only.
+#
+# Requires API_DOMAIN and ACME_EMAIL in .env.
 #
 # NOTE: in most real deployments you'd use MANAGED Postgres/Redis (RDS,
 # Cloud SQL, ElastiCache, etc.) and drop these two services here entirely,
@@ -27,8 +28,18 @@ services:
     restart: always
     environment:
       ENV: production
-    ports:
-      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+    # --proxy-headers so the client address and scheme in logs are the ones
+    # Caddy saw, not the proxy's own. Trusted only from the compose network.
+    command:
+      - uvicorn
+      - api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - "*"
 
   migrate:
     environment:
@@ -38,3 +49,26 @@ services:
     restart: always
     environment:
       ENV: production
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env, e.g. api.addressinv.com}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env for certificate expiry notices}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account key. Losing this volume means
+      # re-issuing on next start, which Let's Encrypt rate-limits.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

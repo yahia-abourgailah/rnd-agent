@@ -2,7 +2,7 @@ import os
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +23,12 @@ class Environment(StrEnum):
 #: What docker-compose.yml substitutes when the real passwords are absent.
 #: Reaching production means .env was never filled in on that host.
 _DEV_DEFAULT_PASSWORDS = ("app_local_dev", "ro_local_dev")
+
+#: Client name given to API_KEY, which predates named keys.
+LEGACY_CLIENT = "default"
+
+#: Shorter than this is guessable at internet request rates.
+MINIMUM_KEY_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -84,6 +90,12 @@ class Settings(BaseSettings):
     # a strong value. Lives server-side on the caller — never in browser code.
     api_key: str = ""
 
+    # Additional named keys, "client:key" comma-separated:
+    #   API_KEYS=crm:sk_abc,reports:sk_def
+    # One key shared by every caller cannot be rotated without an outage and
+    # cannot say who made a request. A name per caller gives both.
+    api_keys: str = ""
+
     # Origins the browser may call this API from, comma-separated. Empty means
     # same-origin only. "*" is accepted outside production and refused inside
     # it — a wildcard plus a shared key is how the key ends up in a bundle.
@@ -114,23 +126,66 @@ class Settings(BaseSettings):
         return self.env is Environment.PRODUCTION
 
     @property
+    def api_credentials(self) -> dict[str, str]:
+        """{client name: key}, merging the legacy single key with the named ones."""
+        credentials = {}
+        if self.api_key:
+            credentials[LEGACY_CLIENT] = self.api_key
+        for entry in self.api_keys.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            name, _, key = entry.partition(":")
+            credentials[name.strip()] = key.strip()
+        return credentials
+
+    @property
     def allowed_origins(self) -> list[str]:
         """Parsed CORS origins. Empty list = no cross-origin browser access."""
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    @field_validator("api_keys")
+    @classmethod
+    def _entries_are_named(cls, value: str) -> str:
+        for entry in value.split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            name, separator, key = entry.partition(":")
+            if not separator or not name.strip() or not key.strip():
+                raise ValueError(
+                    f"API_KEYS entry {entry!r} is not 'client:key'. Every key "
+                    "needs a name so it can be revoked on its own."
+                )
+        return value
+
     def assert_production_ready(self) -> None:
         """Refuse to start production with a configuration that is silently open.
 
-        Both of these failed open rather than closed, which is why they are
-        checked at startup rather than trusted: an empty API_KEY served every
-        endpoint to anyone who could reach the host, and a wildcard CORS origin
-        invites the shared key into browser code where it is readable.
+        Every check here guards a failure that is invisible from outside: the
+        API answers 200 either way. An empty API_KEY served every endpoint to
+        anyone who could reach the host for a day; a wildcard CORS origin
+        invites the shared key into browser code where it is readable; a
+        compose fallback password is a published credential.
         """
         if not self.is_production:
             return
         problems = []
-        if not self.api_key:
-            problems.append("API_KEY is empty, which disables authentication")
+        credentials = self.api_credentials
+        if not credentials:
+            problems.append(
+                "No API keys are configured (API_KEY / API_KEYS), which "
+                "disables authentication"
+            )
+        weak = sorted(
+            name for name, key in credentials.items() if len(key) < MINIMUM_KEY_LENGTH
+        )
+        if weak:
+            problems.append(
+                f"API keys for {', '.join(weak)} are shorter than "
+                f"{MINIMUM_KEY_LENGTH} characters; generate them with "
+                "`python -c \"import secrets; print(secrets.token_urlsafe(32))\"`"
+            )
         if "*" in self.allowed_origins:
             problems.append("CORS_ORIGINS is a wildcard; name the CRM's origin")
         if not self.database_readonly_url:
