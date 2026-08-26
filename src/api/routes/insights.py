@@ -1,7 +1,7 @@
 """Insights endpoints — aggregate views over the relational catalogue for the
 CRM dashboard and ad-hoc R&D analysis. Read-only."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import Float, case, cast, func, select
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,8 @@ from api.envelope import meta_for
 from api.product_gaps import DEFAULT_MIN_ZONES, GAP, Combination, find_gaps
 from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
 from api.schemas import (
+    ComparableZoneRow,
+    ComparableZonesResponse,
     DeliveryPipelineResponse,
     DeliveryYearRow,
     MarketShareResponse,
@@ -37,6 +39,7 @@ from api.schemas import (
     ZoneRow,
     ZonesResponse,
 )
+from api.similarity import ZoneProfile, compare
 from api.whitespace import DEFAULT_COMPETITION_WEIGHT, ZoneStat, score_zones
 from db.tables import Developer, Project, Unit
 
@@ -759,4 +762,134 @@ def product_gaps(
             "which needs snapshot history."
         ),
         results=[ProductGapRow(**row.__dict__) for row in rows[:limit]],
+    )
+
+
+def _zone_profiles(session, source, dedup, min_projects: int) -> list[ZoneProfile]:
+    """Every zone reduced to what makes it comparable.
+
+    Four queries rather than one: price, mix, concentration and delivery
+    aggregate at different grains, and forcing them into a single statement
+    would need nested aggregates that are harder to read than four small ones.
+    """
+    base = _scoped(
+        join_areas(
+            select(
+                canonical_area_name().label("zone"),
+                func.count(Project.id).label("projects"),
+                func.percentile_cont(0.5)
+                .within_group(Project.min_price.asc())
+                .label("median_price"),
+                func.percentile_cont(0.5)
+                .within_group(cast(Project.delivery_date, Float).asc())
+                .label("median_year"),
+            ).select_from(Project)
+        )
+        .group_by(canonical_area_name())
+        .having(func.count(Project.id) >= min_projects),
+        source,
+        None,
+        dedup,
+        areas_joined=True,
+    )
+    rows = session.execute(base).all()
+    zones = [name for name, *_ in rows]
+    shares = _developer_shares(session, source, None, dedup, zones)
+
+    cells = _product_cells(session, source, dedup)
+    mix_rows = session.execute(
+        select(cells.c.zone, cells.c.property_type, func.count(cells.c.id))
+        .where(cells.c.zone.in_(zones))
+        .group_by(cells.c.zone, cells.c.property_type)
+    ).all()
+    totals: dict[str, int] = {}
+    counts: dict[str, dict[str, int]] = {}
+    for name, ptype, count in mix_rows:
+        counts.setdefault(name, {})[ptype] = count
+        totals[name] = totals.get(name, 0) + count
+
+    return [
+        ZoneProfile(
+            zone=name,
+            projects=projects,
+            median_entry_price=float(median_price) if median_price else None,
+            product_mix={
+                ptype: count / totals[name]
+                for ptype, count in counts.get(name, {}).items()
+            },
+            hhi=hhi(shares.get(name, [])),
+            median_delivery_year=float(median_year) if median_year else None,
+        )
+        for name, projects, median_price, median_year in rows
+    ]
+
+
+@router.get("/comparable-zones", response_model=ComparableZonesResponse)
+def comparable_zones(
+    zone: str = Query(..., description="The zone to find comparators for. Required."),
+    source: str | None = Query(None, description="Filter by source name"),
+    min_projects: int = Query(
+        5, ge=1, description="Ignore zones too thin to characterise"
+    ),
+    cheaper_only: bool = Query(
+        False, description="Return only zones with a lower median entry price"
+    ),
+    dedup: bool = Query(True, description="Count unique (deduped) projects only"),
+    limit: int = Query(10, ge=1, le=50),
+    session: Session = Depends(get_session),
+) -> ComparableZonesResponse:
+    """Zones resembling this one, and in what respects.
+
+    The question managers ask is "what is like New Cairo but cheaper", which a
+    cluster label cannot answer — it says two zones are alike without saying how
+    alike, in what way, or which is cheaper. Every row carries its per-dimension
+    scores and a price ratio, so the weighting can be argued with rather than
+    trusted.
+    """
+    profiles = _zone_profiles(session, source, dedup, min_projects)
+    reference = next((p for p in profiles if p.zone.lower() == zone.lower()), None)
+    if reference is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                f"No zone {zone!r} with at least {min_projects} projects. "
+                "Zone names come from /insights/zones."
+            ),
+        )
+
+    ranked = compare(reference, profiles)
+    if cheaper_only:
+        ranked = [row for row in ranked if row.price_ratio and row.price_ratio < 1]
+
+    return ComparableZonesResponse(
+        meta=_meta(
+            session,
+            "comparable-zones",
+            source,
+            dedup,
+            zone=zone,
+        ),
+        zone=reference.zone,
+        source=source,
+        reference_median_entry_price=round_money(reference.median_entry_price),
+        note=(
+            "Similarity weights product mix 35%, entry price 30%, concentration "
+            "20% and delivery horizon 15%, over whichever dimensions both zones "
+            "could be compared on — an absent one is dropped, not scored zero. "
+            "It measures resemblance, not substitutability: two zones can look "
+            "alike and serve entirely different buyers."
+        ),
+        results=[
+            ComparableZoneRow(
+                zone=row.zone,
+                projects=row.projects,
+                similarity=row.similarity,
+                scores=row.scores,
+                median_entry_price=round_money(row.median_entry_price),
+                price_ratio=row.price_ratio,
+                hhi=row.hhi,
+                median_delivery_year=row.median_delivery_year,
+            )
+            for row in ranked[:limit]
+        ],
     )

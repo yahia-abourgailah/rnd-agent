@@ -390,6 +390,54 @@ returned first, most widely proven first; present combinations follow as context
 
 ---
 
+## `GET /insights/comparable-zones`
+
+**Answers:** what is like this zone — and, with `cheaper_only`, what is like it
+but cheaper.
+
+```
+product_mix   = cosine( mix_a, mix_b )                     shares per property type
+price         = 1 − (ratio − 1) ÷ (3 − 1),  ratio = max ÷ min,  0 beyond 3×
+concentration = 1 − | hhi_a − hhi_b |
+delivery      = 1 − | year_a − year_b | ÷ 4,               0 beyond 4 years
+
+similarity    = Σ w·score ÷ Σ w   over the dimensions BOTH zones support
+                w = mix 0.35, price 0.30, concentration 0.20, delivery 0.15
+```
+
+A cluster label would say two zones are alike without saying how alike, in what
+respect, or which is cheaper. Every row therefore carries its per-dimension
+`scores` and a `price_ratio`, so the weighting can be argued with rather than
+trusted.
+
+**Price is compared as a ratio, not a difference.** 5M against 10M is the same
+gulf as 50M against 100M; a difference would call the first pair close and the
+second distant.
+
+**An incomparable dimension is dropped, not scored zero.** A zone whose delivery
+dates are unpublished is not maximally dissimilar on delivery — it is not
+comparable there, and the remaining weights are renormalised.
+
+| Parameter | Default | Effect |
+|---|---|---|
+| `zone` | **required** | The reference zone |
+| `source` | — | Restrict to one source |
+| `min_projects` | `5` | Ignore zones too thin to characterise |
+| `cheaper_only` | `false` | Keep only zones with a lower median entry price |
+| `dedup` | `true` | Count unique projects |
+| `limit` | `10` | Rows returned, 1–50 |
+
+On current data, New Cairo's closest comparators are El Sheikh Zayed (0.94, 0.86×)
+and 6th of October City (0.91, 0.66×).
+
+> **What it can't tell you.** Similarity is resemblance, not substitutability:
+> two zones can look alike on these four dimensions and serve entirely different
+> buyers. Nothing here measures demand, absorption, or who is actually buying.
+> An unknown zone is a 404 rather than an empty list, since a typo should not
+> read as "nothing is like it".
+
+---
+
 ## `GET /insights/payment-terms`
 
 **Answers:** how aggressively each developer is financing — the benchmark a

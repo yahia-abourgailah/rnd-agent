@@ -38,6 +38,15 @@ def _insights_paths() -> list[str]:
     return sorted(r.path for r in walk(app) if r.path.startswith("/insights/"))
 
 
+#: Answers 404 unless the requested zone exists, so it cannot be exercised
+#: against a stub that returns no zones. Covered in test_comparable_zones.py.
+NEEDS_REAL_DATA = {"/insights/comparable-zones"}
+
+
+def _scopable_paths() -> list[str]:
+    return [p for p in _insights_paths() if p not in NEEDS_REAL_DATA]
+
+
 def _params(path: str) -> set[str]:
     def walk(router):
         found = []
@@ -111,7 +120,7 @@ class _Empty:
         return (None, None)
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _scopable_paths())
 def test_a_zone_filter_reaches_the_query(path):
     """Not just accepted — actually applied. A parameter that validates and then
     goes nowhere is the failure this whole task exists to fix."""
@@ -127,7 +136,7 @@ def test_a_zone_filter_reaches_the_query(path):
     assert any("areas" in sql for sql in session.statements), f"{path} ignored zone"
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _scopable_paths())
 def test_the_envelope_reports_the_zone_it_was_scoped_to(path):
     """Coverage over a zone describes that zone; an envelope that omitted it
     would read as coverage of the whole market."""

@@ -190,6 +190,33 @@ class ProductGapsResponse(BaseModel):
     results: list[ProductGapRow]
 
 
+class ComparableZoneRow(BaseModel):
+    """One zone measured against the reference zone."""
+
+    zone: str
+    projects: int
+    #: 0..1, a weighted mean over the dimensions that were comparable.
+    similarity: float
+    #: The per-dimension scores behind it. A dimension is absent when the two
+    #: zones could not be compared on it — not scored zero.
+    scores: dict[str, float]
+    median_entry_price: float | None
+    #: This zone's median entry price over the reference zone's. Below 1 is
+    #: cheaper — the half of "like X but cheaper" a similarity cannot answer.
+    price_ratio: float | None
+    hhi: float | None
+    median_delivery_year: float | None
+
+
+class ComparableZonesResponse(BaseModel):
+    meta: MetaOut
+    zone: str
+    source: str | None
+    reference_median_entry_price: float | None
+    note: str
+    results: list[ComparableZoneRow]
+
+
 class PaymentTermsRow(BaseModel):
     """One developer's published financing, with the sample it averages."""
 

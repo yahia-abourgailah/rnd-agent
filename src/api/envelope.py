@@ -30,6 +30,7 @@ FORMULA_VERSIONS: dict[str, str] = {
     "whitespace": "whitespace-v1",
     "payment-terms": "payment-terms-v1",
     "product-gaps": "product-gaps-v1",
+    "comparable-zones": "comparable-zones-v1",
 }
 
 #: Fields whose name described something other than what they hold, and what

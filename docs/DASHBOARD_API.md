@@ -115,6 +115,7 @@ that is this.
 | GET | `/insights/delivery-pipeline` | Projects by delivery year (`source`, `zone`, `dedup`) |
 | GET | `/insights/whitespace` | Zones ranked by opportunity score (`source`, `zone`, `min_projects`, `dedup`, `limit`) |
 | GET | `/insights/product-gaps` | What a zone lacks that the market proves elsewhere (`zone` **required**, `source`, `min_zones`, `dedup`, `limit`) |
+| GET | `/insights/comparable-zones` | Zones resembling this one, with per-dimension scores (`zone` **required**, `cheaper_only`, `source`, `min_projects`, `dedup`, `limit`) |
 | GET | `/insights/payment-terms` | Financing benchmark per developer (`source`, `zone`, `min_projects`, `dedup`, `limit`) |
 | GET | `/monitoring/quality` | Duplicate rate, source coverage + overlap, field completeness |
 | POST | `/chat` | Ask a question in natural language (`message`, `conversation_id`) |

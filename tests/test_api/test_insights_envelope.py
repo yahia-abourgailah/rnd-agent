@@ -63,6 +63,15 @@ def _insights_paths() -> list[str]:
 #: envelope.
 REQUIRED_PARAMS = {"/insights/product-gaps": {"zone": "New Cairo"}}
 
+#: /comparable-zones answers 404 unless the requested zone exists in the data,
+#: which an empty stub cannot arrange. Its envelope is covered in
+#: test_comparable_zones.py against a session that returns a real profile.
+NEEDS_REAL_DATA = {"/insights/comparable-zones"}
+
+
+def _envelope_paths() -> list[str]:
+    return [p for p in _insights_paths() if p not in NEEDS_REAL_DATA]
+
 
 def _required(path: str) -> dict:
     return dict(REQUIRED_PARAMS.get(path, {}))
@@ -79,19 +88,20 @@ def client():
 def test_all_insights_endpoints_are_covered():
     """A new endpoint must not slip past the parametrised tests below.
 
-    Nine paths for eight calculations: /market-share is a deprecated alias of
+    Ten paths for nine calculations: /market-share is a deprecated alias of
     /listing-share and both are served for one release. When the old name is
-    retired this drops to eight.
+    retired this drops to nine.
     """
     paths = _insights_paths()
 
-    assert len(paths) == 9
+    assert len(paths) == 10
     assert "/insights/market-share" in paths
     assert "/insights/listing-share" in paths
     assert "/insights/product-gaps" in paths
+    assert "/insights/comparable-zones" in paths
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _envelope_paths())
 def test_every_insights_response_carries_an_envelope(client, path):
     response = client.get(path, params=_required(path))
 
@@ -102,7 +112,7 @@ def test_every_insights_response_carries_an_envelope(client, path):
     assert meta["freshness"] in {"fresh", "aging", "stale", "unknown"}
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _envelope_paths())
 def test_every_endpoint_declares_a_formula_version(client, path):
     """So a moved number can be told apart from a moved market."""
     version = client.get(path, params=_required(path)).json()["meta"]["formula_version"]
@@ -111,7 +121,7 @@ def test_every_endpoint_declares_a_formula_version(client, path):
     assert version.endswith("-v1")
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _envelope_paths())
 def test_the_envelope_reports_the_dedup_setting_it_ran_under(client, path):
     """Two charts disagreeing is expected when one deduped and one did not; the
     envelope is where a reader finds that out."""
