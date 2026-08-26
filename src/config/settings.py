@@ -20,6 +20,11 @@ class Environment(StrEnum):
     PRODUCTION = "production"
 
 
+#: What docker-compose.yml substitutes when the real passwords are absent.
+#: Reaching production means .env was never filled in on that host.
+_DEV_DEFAULT_PASSWORDS = ("app_local_dev", "ro_local_dev")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
@@ -133,6 +138,15 @@ class Settings(BaseSettings):
                 "DATABASE_READONLY_URL is unset, so the chatbot would run its "
                 "generated SQL as the owner"
             )
+        for name, url in (
+            ("DATABASE_URL", self.database_url),
+            ("DATABASE_READONLY_URL", self.database_readonly_url),
+        ):
+            if any(password in url for password in _DEV_DEFAULT_PASSWORDS):
+                problems.append(
+                    f"{name} still carries a compose fallback password; set "
+                    "POSTGRES_APP_PASSWORD and POSTGRES_RO_PASSWORD in .env"
+                )
         if problems:
             raise RuntimeError(
                 "Refusing to start in production:\n  - " + "\n  - ".join(problems)

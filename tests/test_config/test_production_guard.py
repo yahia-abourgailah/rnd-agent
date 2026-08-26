@@ -14,7 +14,8 @@ SAFE = {
     "env": "production",
     "api_key": "a-strong-shared-secret",
     "cors_origins": "https://crm.example.com",
-    "database_readonly_url": "postgresql+psycopg://ro@host/db",
+    "database_url": "postgresql+psycopg://app:s3cret@host/db",
+    "database_readonly_url": "postgresql+psycopg://ro:s3cret@host/db",
 }
 
 
@@ -67,3 +68,22 @@ class TestOrigins:
     def test_no_origins_means_no_cross_origin_access(self):
         """Correct when the CRM proxies through its own backend, as it should."""
         assert _settings(cors_origins="").allowed_origins == []
+
+
+def test_a_compose_fallback_password_refuses_to_start():
+    """The passwords docker-compose substitutes when .env was never filled in.
+
+    They are real credentials on a dev laptop and a published secret anywhere
+    else, and a container started with them looks entirely healthy.
+    """
+    with pytest.raises(RuntimeError, match="compose fallback password"):
+        _settings(
+            database_url="postgresql+psycopg://app:app_local_dev@host/db"
+        ).assert_production_ready()
+
+
+def test_the_read_only_role_is_checked_for_the_fallback_too():
+    with pytest.raises(RuntimeError, match="DATABASE_READONLY_URL"):
+        _settings(
+            database_readonly_url="postgresql+psycopg://ro:ro_local_dev@host/db"
+        ).assert_production_ready()

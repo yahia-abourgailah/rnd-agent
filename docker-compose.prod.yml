@@ -6,9 +6,12 @@
 #
 # Differences from dev:
 #   - restart: always so services recover after a crash/reboot.
-#   - The app container is built and run here; ENV=production is injected so
-#     settings.env selects the production source registry. Secrets come from
-#     the platform's env/secret store (leave ENV_FILE unset so real env wins).
+#   - ENV=production, which makes settings.assert_production_ready refuse to
+#     start without an API key, without a read-only chatbot role, or with a
+#     wildcard CORS origin.
+#   - The API is published on the loopback interface only. It authenticates
+#     with a shared key sent as a header, so it must be fronted by a TLS
+#     terminator (nginx/Caddy) rather than reached over plain HTTP.
 #
 # NOTE: in most real deployments you'd use MANAGED Postgres/Redis (RDS,
 # Cloud SQL, ElastiCache, etc.) and drop these two services here entirely,
@@ -20,13 +23,18 @@ services:
   redis:
     restart: always
 
-  app:
-    build: .
+  api:
     restart: always
     environment:
       ENV: production
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+
+  migrate:
+    environment:
+      ENV: production
+
+  scheduler:
+    restart: always
+    environment:
+      ENV: production
