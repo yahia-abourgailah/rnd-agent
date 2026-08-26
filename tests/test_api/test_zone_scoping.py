@@ -40,7 +40,8 @@ def _insights_paths() -> list[str]:
 
 #: Answers 404 unless the requested zone exists, so it cannot be exercised
 #: against a stub that returns no zones. Covered in test_comparable_zones.py.
-NEEDS_REAL_DATA = {"/insights/comparable-zones"}
+#: /glossary describes the API rather than the data, so it takes no zone.
+NEEDS_REAL_DATA = {"/insights/comparable-zones", "/insights/glossary"}
 
 
 def _scopable_paths() -> list[str]:
@@ -61,7 +62,7 @@ def _params(path: str) -> set[str]:
     return {p.alias for p in route.dependant.query_params}
 
 
-@pytest.mark.parametrize("path", _insights_paths())
+@pytest.mark.parametrize("path", _scopable_paths())
 def test_every_insights_endpoint_accepts_a_zone(path):
     assert "zone" in _params(path), f"{path} still ignores zone"
 

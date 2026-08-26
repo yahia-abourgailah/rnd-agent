@@ -11,6 +11,10 @@ calculations are, and where each one stops being trustworthy.
 | **Currency** | EGP |
 | **Sources** | Nawy, Property Finder |
 
+Definitions are served live at **`GET /insights/glossary`**, generated from
+`src/api/registry.py` — the same rows the response envelope reads its versions
+and deprecations from. Prefer it over this document where they disagree.
+
 Source of truth: `src/api/calculations.py` (shares, price bands, rounding),
 `src/api/whitespace.py` (scoring), `src/api/coverage.py` (the envelope) and
 `src/api/queries.py` (scoping). Each formula is pinned by a digest in

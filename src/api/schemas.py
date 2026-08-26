@@ -217,6 +217,30 @@ class ComparableZonesResponse(BaseModel):
     results: list[ComparableZoneRow]
 
 
+class MetricDefinition(BaseModel):
+    """What one published metric means. Served so tooltips and this API cannot
+    drift apart — both read the same rows."""
+
+    name: str
+    title: str
+    question: str
+    numerator: str
+    denominator: str
+    filters: list[str]
+    #: What is left out, and why. Usually the surprising part.
+    exclusions: list[str]
+    #: What the number cannot tell you however good the data gets.
+    caveats: list[str]
+    formula_version: str
+    deprecated_fields: dict[str, str]
+    owner: str
+
+
+class GlossaryResponse(BaseModel):
+    note: str
+    metrics: list[MetricDefinition]
+
+
 class PaymentTermsRow(BaseModel):
     """One developer's published financing, with the sample it averages."""
 

@@ -129,6 +129,13 @@ not per chart. That way no chart can be built that omits them.
 - **`formula_version`** changes when the arithmetic changes. If a number moves
   and this string moved too, the calculation changed — not the market.
 
+**Build tooltips from `GET /insights/glossary`, not from this document.** It
+returns every metric's definition, exclusions and caveats from the same
+registry the endpoints read their versions from, so a caption cannot be right
+in one place and stale in another. It needs no parameters and no database.
+The `caveats` field is the one worth surfacing: it carries things like
+price-distribution leaning cheap by 2-3 points, which a chart title cannot.
+
 **Nulls mean unknown, not zero.** A project with `min_price: null` has no
 published price; it is not free. Never coerce to `0` — it sorts to the top of a
 cheapest-first list and reads as a real number. Render "—" or "Price on request".

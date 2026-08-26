@@ -68,9 +68,15 @@ REQUIRED_PARAMS = {"/insights/product-gaps": {"zone": "New Cairo"}}
 #: test_comparable_zones.py against a session that returns a real profile.
 NEEDS_REAL_DATA = {"/insights/comparable-zones"}
 
+#: Describes the API rather than the data, so it carries no envelope and no
+#: formula version — there is no scoped set to report on.
+NOT_A_METRIC = {"/insights/glossary"}
+
 
 def _envelope_paths() -> list[str]:
-    return [p for p in _insights_paths() if p not in NEEDS_REAL_DATA]
+    return [
+        p for p in _insights_paths() if p not in NEEDS_REAL_DATA | NOT_A_METRIC
+    ]
 
 
 def _required(path: str) -> dict:
@@ -88,17 +94,18 @@ def client():
 def test_all_insights_endpoints_are_covered():
     """A new endpoint must not slip past the parametrised tests below.
 
-    Ten paths for nine calculations: /market-share is a deprecated alias of
-    /listing-share and both are served for one release. When the old name is
-    retired this drops to nine.
+    Eleven paths: nine calculations, /market-share as a deprecated alias of
+    /listing-share, and /glossary, which describes the others rather than
+    computing anything.
     """
     paths = _insights_paths()
 
-    assert len(paths) == 10
+    assert len(paths) == 11
     assert "/insights/market-share" in paths
     assert "/insights/listing-share" in paths
     assert "/insights/product-gaps" in paths
     assert "/insights/comparable-zones" in paths
+    assert "/insights/glossary" in paths
 
 
 @pytest.mark.parametrize("path", _envelope_paths())
@@ -161,6 +168,10 @@ def test_market_share_reports_the_zone_it_was_scoped_to(client):
 def test_every_formula_version_maps_to_a_live_endpoint():
     """A version left behind by a deleted endpoint is a stale claim about a
     calculation nobody runs."""
-    paths = {p.rsplit("/", 1)[-1] for p in _insights_paths()}
+    paths = {
+        p.rsplit("/", 1)[-1]
+        for p in _insights_paths()
+        if p not in NOT_A_METRIC
+    }
 
     assert set(FORMULA_VERSIONS) == paths

@@ -107,6 +107,7 @@ that is this.
 | GET | `/launches` | **Change feed** — what appeared and what moved (`since`, `min_change_pct`, `source`, `zone`, `developer`, `limit`, `offset`) |
 | GET | `/projects` | Search (`q`, `developer`, `zone`, `source`, `is_launch`, `min_price`, `max_price`, `delivery_year`, `sort`, `limit`, `offset`) |
 | GET | `/projects/{id}` | One project in full: unit rollup, price history, other sources listing it |
+| GET | `/insights/glossary` | What every metric means — definitions, exclusions and caveats, no parameters |
 | GET | `/insights/listing-share` | Developer share of listings (`source`, `zone`, `dedup`, `limit`) |
 | GET | `/insights/market-share` | **Deprecated** alias of `/insights/listing-share` |
 | GET | `/insights/zones` | Per-zone activity, competition, launches, price range (`source`, `zone`, `dedup`, `limit`) |

@@ -15,42 +15,14 @@ from sqlalchemy.orm import Session
 
 from api.coverage import Meta, build_meta
 from api.queries import scoped
+from api.registry import deprecated_fields, formula_versions
 from db.tables import Availability, Project, Source
 
-#: Bumped when an endpoint's arithmetic changes, so a caller can tell a moved
-#: number from a moved market. Seeded here; it moves into the metric registry
-#: when that exists.
-FORMULA_VERSIONS: dict[str, str] = {
-    "market-share": "market-share-v1",
-    "listing-share": "market-share-v1",
-    "zones": "zones-v1",
-    "price-distribution": "price-distribution-v1",
-    "property-mix": "property-mix-v1",
-    "delivery-pipeline": "delivery-pipeline-v1",
-    "whitespace": "whitespace-v1",
-    "payment-terms": "payment-terms-v1",
-    "product-gaps": "product-gaps-v1",
-    "comparable-zones": "comparable-zones-v1",
-}
-
-#: Fields whose name described something other than what they hold, and what
-#: replaces each. Both are populated for one release so nothing breaks mid-sprint;
-#: the response advertises the mapping so a client can migrate without reading a
-#: changelog. Remove the old names — and this table — after that window.
-#:
-#: "market share" was the worst of them: it counts listings, not sales, revenue
-#: or units, so it measured presence and was read as size.
-DEPRECATED_FIELDS: dict[str, dict[str, str]] = {
-    "market-share": {"market_share_pct": "listing_share_pct"},
-    "listing-share": {"market_share_pct": "listing_share_pct"},
-    "zones": {
-        "min_price": "lowest_entry_price",
-        "median_price": "median_entry_price",
-        "max_price": "highest_entry_price",
-    },
-    "whitespace": {"median_price": "median_entry_price"},
-    "price-distribution": {"total_projects": "projects_with_price"},
-}
+#: Derived from the metric registry, which is the single definition of every
+#: published metric. Kept as module-level names because callers and tests refer
+#: to them; the values live in api/registry.py.
+FORMULA_VERSIONS: dict[str, str] = formula_versions()
+DEPRECATED_FIELDS: dict[str, dict[str, str]] = deprecated_fields()
 
 
 def scoped_project_count(

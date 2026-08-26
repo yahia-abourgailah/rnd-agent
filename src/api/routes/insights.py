@@ -18,14 +18,17 @@ from api.dependencies import get_session
 from api.envelope import meta_for
 from api.product_gaps import DEFAULT_MIN_ZONES, GAP, Combination, find_gaps
 from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
+from api.registry import REGISTRY
 from api.schemas import (
     ComparableZoneRow,
     ComparableZonesResponse,
     DeliveryPipelineResponse,
     DeliveryYearRow,
+    GlossaryResponse,
     MarketShareResponse,
     MarketShareRow,
     MetaOut,
+    MetricDefinition,
     PaymentTermsResponse,
     PaymentTermsRow,
     PriceBracketRow,
@@ -891,5 +894,26 @@ def comparable_zones(
                 median_delivery_year=row.median_delivery_year,
             )
             for row in ranked[:limit]
+        ],
+    )
+
+
+@router.get("/glossary", response_model=GlossaryResponse)
+def glossary() -> GlossaryResponse:
+    """What every metric on this API means.
+
+    Served from the same registry the endpoints read their versions and
+    deprecations from, so a definition cannot be right here and wrong in a
+    tooltip. No database, no key-specific scoping — it describes the API rather
+    than the data.
+    """
+    return GlossaryResponse(
+        note=(
+            "One entry per metric. `exclusions` is usually the surprising part: "
+            "several endpoints narrow their denominator differently, and a chart "
+            "that omits that reads as covering the whole market."
+        ),
+        metrics=[
+            MetricDefinition(**metric.__dict__) for metric in REGISTRY.values()
         ],
     )
