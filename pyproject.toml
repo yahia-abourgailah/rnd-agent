@@ -59,6 +59,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 config = ["*.yaml"]
 db = ["migrations/*.mako", "migrations/versions/*.py"]
+api = ["static/*.html"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

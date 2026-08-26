@@ -13,13 +13,20 @@ import hashlib
 import logging
 import secrets
 
-from fastapi import Header, HTTPException, Request, status
+from fastapi import HTTPException, Request, Security, status
+from fastapi.security import APIKeyHeader
 
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
 _API_KEY_HEADER = "X-API-Key"
+
+#: Declared as a security scheme rather than a plain header so /docs shows
+#: an "Authorize" button. Without it the interactive docs cannot call a
+#: single endpoint, which is how they came to be treated as unusable.
+#: auto_error=False keeps the 401 body and logging below ours.
+_api_key_scheme = APIKeyHeader(name=_API_KEY_HEADER, auto_error=False)
 
 #: Set on request.state so handlers and access logs can name the caller.
 CLIENT_ATTRIBUTE = "api_client"
@@ -47,7 +54,7 @@ def identify(presented: str) -> str | None:
 
 def require_api_key(
     request: Request,
-    x_api_key: str | None = Header(default=None, alias=_API_KEY_HEADER),
+    x_api_key: str | None = Security(_api_key_scheme),
 ) -> None:
     credentials = settings.api_credentials
     if not credentials:

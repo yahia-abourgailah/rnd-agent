@@ -19,6 +19,11 @@ what the errors mean, and which numbers are safe to put in front of a client.
 | Production | `https://<API_DOMAIN>` — HTTPS only; plain HTTP redirects |
 | Local (ours) | `http://127.0.0.1:8000` |
 
+A hand-testing console is at `<base>/console` — enter a key once, then call
+any endpoint, read the response envelope, and hold a chat conversation. Use it
+to see what a real response looks like before writing a component against it.
+It is off in production by default (`ENABLE_CONSOLE=true` turns it on).
+
 Interactive Swagger is at `<base>/docs` and the machine-readable spec at
 `<base>/openapi.json`. **Generate your client from `openapi.json`** rather than
 hand-writing request code — the types in section 4 are there to read, not to

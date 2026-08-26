@@ -96,6 +96,11 @@ class Settings(BaseSettings):
     # cannot say who made a request. A name per caller gives both.
     api_keys: str = ""
 
+    # Serve the hand-testing console at /console. Unset means "on outside
+    # production": useful everywhere it is safe, and not advertised where a
+    # stranger could find it. Set ENABLE_CONSOLE=true to override.
+    enable_console: bool | None = None
+
     # Origins the browser may call this API from, comma-separated. Empty means
     # same-origin only. "*" is accepted outside production and refused inside
     # it — a wildcard plus a shared key is how the key ends up in a bundle.
@@ -138,6 +143,13 @@ class Settings(BaseSettings):
             name, _, key = entry.partition(":")
             credentials[name.strip()] = key.strip()
         return credentials
+
+    @property
+    def console_enabled(self) -> bool:
+        """Whether to mount /console. Off in production unless asked for."""
+        if self.enable_console is None:
+            return not self.is_production
+        return self.enable_console
 
     @property
     def allowed_origins(self) -> list[str]:

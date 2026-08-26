@@ -6,7 +6,16 @@ from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.routes import chat, feedback, health, insights, launches, monitoring, projects
+from api.routes import (
+    chat,
+    console,
+    feedback,
+    health,
+    insights,
+    launches,
+    monitoring,
+    projects,
+)
 from api.security import require_api_key
 from api.strict_params import UnsupportedParameter, reject_unknown_params
 from chatbot_agent.checkpointer import conversation_checkpointer
@@ -83,3 +92,9 @@ app.include_router(insights.router, dependencies=_guards)
 app.include_router(monitoring.router, dependencies=_guards)
 app.include_router(chat.router, dependencies=_guards)
 app.include_router(projects.router, dependencies=_guards)
+
+# The console page itself carries no data and no key — it prompts for one and
+# calls the same guarded endpoints the browser would. Gating the page behind
+# the key it exists to collect would leave nowhere to type it.
+if settings.console_enabled:
+    app.include_router(console.router)

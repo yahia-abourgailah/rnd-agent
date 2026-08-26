@@ -35,12 +35,19 @@ def _api_routes(router) -> list[APIRoute]:
     return found
 
 
+#: Routes that deliberately carry neither the API key nor the parameter guard.
+#: /health is a liveness probe and /console is a static page. Listed by hand
+#: rather than derived from the dependencies, so a data route that forgets the
+#: guard fails the matrix below instead of quietly excusing itself from it.
+OPEN_ROUTES = frozenset({"/health", "/console"})
+
+
 def _guarded_routes() -> list[APIRoute]:
-    """Every GET route that reads data. /health is open and takes no parameters."""
+    """Every GET route that reads data."""
     return [
         route
         for route in _api_routes(app)
-        if "GET" in route.methods and route.path != "/health"
+        if "GET" in route.methods and route.path not in OPEN_ROUTES
     ]
 
 
@@ -129,3 +136,16 @@ def test_declared_parameters_still_reach_the_endpoint(client):
 def test_a_request_with_no_parameters_is_untouched(client):
     with pytest.raises(AssertionError, match="database reached"):
         client.get("/insights/property-mix")
+
+
+def test_every_open_route_really_is_open():
+    """The exclusion list is a claim about those routes; check it holds.
+
+    A data endpoint added to OPEN_ROUTES to quiet a failure would otherwise
+    disappear from the matrix silently, which is the whole bug class again.
+    """
+    open_routes = {route.path for route in _api_routes(app)} & OPEN_ROUTES
+    for path in open_routes:
+        assert TestClient(app).get(path).status_code == 200, (
+            f"{path} is listed as open but does not answer without a key"
+        )

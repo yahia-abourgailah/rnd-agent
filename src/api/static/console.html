@@ -1,0 +1,430 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Launch Intelligence — API console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #fff; --line: #e2e2dd; --ink: #1c1c1a;
+    --muted: #6b6b64; --accent: #2f6f4f; --warn: #9a5b1f; --bad: #a33224;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a; --panel: #1e1e23; --line: #33333b; --ink: #ececf0;
+      --muted: #9a9aa4; --accent: #6fbf90; --warn: #d59a4e; --bad: #e08072;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif;
+  }
+  header {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 2;
+  }
+  header h1 { font-size: 15px; margin: 0 auto 0 0; font-weight: 600; }
+  input, select, button, textarea {
+    font: inherit; color: inherit; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px;
+  }
+  button { background: var(--accent); color: #fff; border-color: transparent; cursor: pointer; }
+  button.secondary { background: var(--bg); color: var(--ink); border-color: var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 0; align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  nav { border-right: 1px solid var(--line); padding: 12px; }
+  nav button {
+    display: block; width: 100%; text-align: left; background: none; color: var(--ink);
+    border: none; padding: 7px 9px; border-radius: 6px; font-family: var(--mono); font-size: 13px;
+  }
+  nav button[aria-current="true"] { background: var(--accent); color: #fff; }
+  nav h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); margin: 16px 0 6px 9px;
+  }
+  section { padding: 20px; min-width: 0; }
+  .params { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: end; }
+  .params label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  .params input, .params select { width: 150px; }
+  .status { font-family: var(--mono); font-size: 13px; margin-bottom: 12px; color: var(--muted); }
+  .status .code { font-weight: 600; }
+  .ok { color: var(--accent); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+  }
+  .chip {
+    font-family: var(--mono); font-size: 12px; padding: 3px 8px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td.num { text-align: right; font-family: var(--mono); }
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; overflow: auto; max-height: 420px; font-size: 12.5px; margin: 0;
+  }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .chat { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  .turns { display: flex; flex-direction: column; gap: 10px; }
+  .turn { padding: 10px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+  .turn.you { border-color: var(--accent); }
+  .turn .who { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .chat textarea { width: 100%; min-height: 70px; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+</style>
+
+<header>
+  <h1>Launch Intelligence — API console</h1>
+  <span id="auth-state" class="hint"></span>
+  <input id="key" type="password" placeholder="X-API-Key" size="26" autocomplete="off">
+  <button id="save-key" class="secondary">Use key</button>
+  <a href="/docs"><button class="secondary" type="button">Swagger</button></a>
+</header>
+
+<main>
+  <nav id="nav"></nav>
+  <section>
+    <div id="params" class="params"></div>
+    <div class="row" style="margin-bottom:14px">
+      <button id="send">Send request</button>
+      <span id="path" class="hint"></span>
+    </div>
+    <div id="status" class="status"></div>
+    <div id="meta" class="meta"></div>
+    <div id="out"></div>
+    <div id="chat" hidden class="chat">
+      <div id="turns" class="turns"></div>
+      <textarea id="message" placeholder="How many projects are in New Cairo?"></textarea>
+      <div class="row">
+        <button id="ask">Ask</button>
+        <button id="reset" class="secondary">New conversation</button>
+        <span id="conv" class="hint"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const ZONES = ["", "New Cairo", "New Capital City", "El Sheikh Zayed", "Ain Sokhna",
+               "Ras El Hekma", "Sidi Abdel Rahman", "El Gouna"];
+const SOURCES = ["", "nawy", "property_finder"];
+
+const text = (name, value = "") => ({ name, type: "text", value });
+const num = (name, value) => ({ name, type: "number", value });
+const bool = (name, value) => ({ name, type: "select", options: ["true", "false"], value });
+const pick = (name, options, value = "") => ({ name, type: "select", options, value });
+
+const COMMON = [
+  pick("source", SOURCES),
+  pick("zone", ZONES),
+  bool("dedup", "true"),
+];
+
+const ENDPOINTS = [
+  { group: "Health", path: "/health", params: [], open: true },
+  { group: "Insights", path: "/insights/listing-share", params: [...COMMON, num("limit", 15)] },
+  { group: "Insights", path: "/insights/zones", params: [...COMMON, num("limit", 20)] },
+  { group: "Insights", path: "/insights/price-distribution", params: COMMON },
+  { group: "Insights", path: "/insights/property-mix", params: COMMON },
+  { group: "Insights", path: "/insights/delivery-pipeline", params: COMMON },
+  {
+    group: "Insights", path: "/insights/whitespace",
+    params: [...COMMON, num("min_projects", 5), num("competition_weight", 0.6), num("limit", 15)],
+  },
+  {
+    group: "Insights", path: "/insights/payment-terms",
+    params: [...COMMON, num("min_projects", 3),
+             pick("completeness", ["", "down_payment_only", "down_payment_and_installments"]),
+             num("limit", 20)],
+  },
+  {
+    group: "Insights", path: "/insights/product-gaps",
+    params: [pick("zone", ZONES, "New Cairo"), pick("source", SOURCES),
+             num("min_zones", 3), bool("dedup", "true"), num("limit", 40)],
+  },
+  {
+    group: "Insights", path: "/insights/comparable-zones",
+    params: [pick("zone", ZONES, "New Cairo"), pick("source", SOURCES),
+             num("min_projects", 5), bool("cheaper_only", "false"), num("limit", 10)],
+  },
+  { group: "Insights", path: "/insights/glossary", params: [] },
+  {
+    group: "Catalogue", path: "/projects",
+    params: [text("q"), text("developer"), pick("zone", ZONES), pick("source", SOURCES),
+             pick("is_launch", ["", "true", "false"]), num("min_price"), num("max_price"),
+             text("delivery_year"), pick("sort", ["newest", "price", "name"], "newest"),
+             num("limit", 25), num("offset", 0)],
+  },
+  {
+    group: "Catalogue", path: "/launches",
+    params: [text("since", "30d"), num("min_change_pct", 5), pick("source", SOURCES),
+             pick("zone", ZONES), text("developer"), num("limit", 50), num("offset", 0)],
+  },
+  { group: "Monitoring", path: "/monitoring/quality", params: [] },
+  { group: "Chat", path: "/chat", chat: true, params: [] },
+];
+
+const $ = (id) => document.getElementById(id);
+let current = ENDPOINTS[0];
+let conversationId = null;
+
+function apiKey() {
+  return sessionStorage.getItem("apiKey") || "";
+}
+
+function renderAuth() {
+  const has = Boolean(apiKey());
+  $("auth-state").textContent = has ? "key set" : "no key — expect 401";
+  $("auth-state").className = has ? "hint ok" : "hint warn";
+}
+
+function renderNav() {
+  const nav = $("nav");
+  nav.innerHTML = "";
+  let group = null;
+  for (const endpoint of ENDPOINTS) {
+    if (endpoint.group !== group) {
+      group = endpoint.group;
+      const heading = document.createElement("h2");
+      heading.textContent = group;
+      nav.append(heading);
+    }
+    const button = document.createElement("button");
+    button.textContent = endpoint.path;
+    button.setAttribute("aria-current", endpoint === current);
+    button.onclick = () => { current = endpoint; render(); };
+    nav.append(button);
+  }
+}
+
+function renderParams() {
+  const box = $("params");
+  box.innerHTML = "";
+  for (const param of current.params) {
+    const label = document.createElement("label");
+    label.textContent = param.name;
+    let field;
+    if (param.type === "select") {
+      field = document.createElement("select");
+      for (const option of param.options) {
+        const el = document.createElement("option");
+        el.value = option;
+        el.textContent = option === "" ? "(any)" : option;
+        field.append(el);
+      }
+    } else {
+      field = document.createElement("input");
+      field.type = param.type;
+      if (param.type === "number") field.step = "any";
+    }
+    field.value = param.value ?? "";
+    field.dataset.name = param.name;
+    label.append(field);
+    box.append(label);
+  }
+}
+
+function queryString() {
+  const query = new URLSearchParams();
+  for (const field of $("params").querySelectorAll("[data-name]")) {
+    if (field.value !== "") query.set(field.dataset.name, field.value);
+  }
+  const encoded = query.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+function render() {
+  renderNav();
+  renderParams();
+  const isChat = Boolean(current.chat);
+  $("chat").hidden = !isChat;
+  $("send").hidden = isChat;
+  $("path").textContent = isChat ? "POST /chat" : "";
+  $("status").textContent = "";
+  $("meta").innerHTML = "";
+  $("out").innerHTML = "";
+}
+
+function call(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  const key = apiKey();
+  if (key) headers["X-API-Key"] = key;
+  const started = performance.now();
+  return fetch(path, { ...options, headers }).then(async (response) => {
+    const elapsed = Math.round(performance.now() - started);
+    let body;
+    try { body = await response.json(); } catch { body = { detail: await response.text() }; }
+    return { response, body, elapsed };
+  });
+}
+
+function showStatus(path, response, elapsed) {
+  const tone = response.ok ? "ok" : response.status < 500 ? "warn" : "bad";
+  $("status").innerHTML =
+    `<span class="code ${tone}">${response.status} ${response.statusText}</span>` +
+    ` · ${elapsed} ms · <span>${path}</span>`;
+}
+
+function showMeta(meta) {
+  const box = $("meta");
+  box.innerHTML = "";
+  if (!meta) return;
+  const chips = [];
+  if (meta.coverage_pct != null) chips.push(`coverage ${meta.coverage_pct}%`);
+  if (meta.counted != null) chips.push(`counted ${meta.counted} of ${meta.scoped}`);
+  if (meta.freshness) chips.push(`freshness ${meta.freshness}`);
+  if (meta.last_captured_at) chips.push(`captured ${meta.last_captured_at.slice(0, 10)}`);
+  if (meta.formula_version) chips.push(`formula ${meta.formula_version}`);
+  for (const chip of chips) {
+    const el = document.createElement("span");
+    el.className = "chip";
+    el.textContent = chip;
+    box.append(el);
+  }
+}
+
+function firstArray(body) {
+  if (Array.isArray(body)) return body;
+  for (const value of Object.values(body || {})) {
+    if (Array.isArray(value) && value.length && typeof value[0] === "object") return value;
+  }
+  return null;
+}
+
+function showBody(body) {
+  const out = $("out");
+  out.innerHTML = "";
+  const rows = firstArray(body);
+  if (rows) {
+    const columns = [...new Set(rows.flatMap(Object.keys))];
+    const wrap = document.createElement("div");
+    wrap.className = "scroll";
+    const table = document.createElement("table");
+    const head = table.insertRow();
+    for (const column of columns) {
+      const cell = document.createElement("th");
+      cell.textContent = column;
+      head.append(cell);
+    }
+    for (const row of rows) {
+      const line = table.insertRow();
+      for (const column of columns) {
+        const cell = line.insertCell();
+        const value = row[column];
+        if (typeof value === "number") {
+          cell.className = "num";
+          cell.textContent = Number.isInteger(value) ? value.toLocaleString() : value;
+        } else if (value == null) {
+          cell.textContent = "—";
+        } else if (typeof value === "object") {
+          cell.textContent = JSON.stringify(value);
+        } else {
+          cell.textContent = value;
+        }
+      }
+    }
+    wrap.append(table);
+    out.append(wrap);
+    const count = document.createElement("p");
+    count.className = "hint";
+    count.textContent = `${rows.length} rows`;
+    out.append(count);
+  }
+  const details = document.createElement("details");
+  details.open = !rows;
+  const summary = document.createElement("summary");
+  summary.textContent = "Raw JSON";
+  const pre = document.createElement("pre");
+  pre.textContent = JSON.stringify(body, null, 2);
+  details.append(summary, pre);
+  out.append(details);
+}
+
+async function send() {
+  const path = current.path + queryString();
+  $("send").disabled = true;
+  $("status").textContent = "…";
+  try {
+    const { response, body, elapsed } = await call(path);
+    showStatus(path, response, elapsed);
+    showMeta(body && body.meta);
+    showBody(body);
+  } catch (error) {
+    $("status").innerHTML = `<span class="code bad">network error</span> · ${error}`;
+  } finally {
+    $("send").disabled = false;
+  }
+}
+
+function addTurn(who, content, className = "") {
+  const turn = document.createElement("div");
+  turn.className = `turn ${className}`;
+  const label = document.createElement("div");
+  label.className = "who";
+  label.textContent = who;
+  const text = document.createElement("div");
+  text.textContent = content;
+  turn.append(label, text);
+  $("turns").append(turn);
+  turn.scrollIntoView({ block: "nearest" });
+}
+
+async function ask() {
+  const message = $("message").value.trim();
+  if (!message) return;
+  addTurn("you", message, "you");
+  $("message").value = "";
+  $("ask").disabled = true;
+  const pending = "thinking…";
+  addTurn("agent", pending);
+  const bubble = $("turns").lastChild.lastChild;
+  try {
+    const payload = { message };
+    if (conversationId) payload.conversation_id = conversationId;
+    const { response, body, elapsed } = await call("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    showStatus("/chat", response, elapsed);
+    if (response.ok) {
+      conversationId = body.conversation_id || conversationId;
+      $("conv").textContent = `conversation ${conversationId}`;
+      bubble.textContent = body.reply ?? JSON.stringify(body);
+    } else {
+      bubble.textContent = `${response.status} — ${body.detail ?? "request failed"}`;
+    }
+  } catch (error) {
+    bubble.textContent = String(error);
+  } finally {
+    $("ask").disabled = false;
+  }
+}
+
+$("save-key").onclick = () => {
+  sessionStorage.setItem("apiKey", $("key").value.trim());
+  $("key").value = "";
+  renderAuth();
+};
+$("key").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("save-key").click();
+});
+$("send").onclick = send;
+$("ask").onclick = ask;
+$("message").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) ask();
+});
+$("reset").onclick = () => {
+  conversationId = null;
+  $("turns").innerHTML = "";
+  $("conv").textContent = "";
+};
+
+renderAuth();
+render();
+</script>
