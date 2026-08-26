@@ -94,6 +94,13 @@ the real figure. New Cairo's `launches` goes **102 → 11**;
 Nothing about the response *shape* changed. If a chart's launch numbers drop,
 that is this.
 
+## Changed 2026-08-26 — production hardening
+
+- **CORS is closed unless your origin is configured.** No more wildcard.
+- **`conversation_id` must be a UUID we issued** — `422` otherwise.
+- A production instance now **refuses to start** without an API key, with a
+  wildcard origin, or without the read-only database role.
+
 ## Common query parameters
 - `source` — `nawy` or `property_finder`. Omit for the combined market.
 - `dedup` — `true` (default) counts unique deduped projects; `false` gives raw per-source rows (with cross-source duplicates).

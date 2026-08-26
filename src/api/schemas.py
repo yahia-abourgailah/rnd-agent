@@ -1,5 +1,6 @@
 """Request/response models for the read/insights API (the shapes the CRM consumes)."""
 
+import uuid
 from datetime import datetime
 from typing import Annotated
 
@@ -318,9 +319,16 @@ class ChatRequest(BaseModel):
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=2000),
     ]
-    conversation_id: str | None = Field(
+    #: A UUID the server issued, not a name of your choosing. Omit to start a
+    #: conversation; echo the returned value back to continue one.
+    #:
+    #: Typed as a UUID so an id cannot be guessed or enumerated — thread ids like
+    #: "hdhdhd" reached production before this. Note what it does NOT do: with a
+    #: single shared API key every caller is the same principal, so this prevents
+    #: guessing, not cross-user access. Per-user isolation needs per-user auth.
+    conversation_id: uuid.UUID | None = Field(
         default=None,
-        description="Omit to start a new conversation; echo back to continue one.",
+        description="A conversation id previously returned by this endpoint.",
     )
 
 

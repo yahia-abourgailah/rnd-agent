@@ -32,7 +32,7 @@ def chat(request: ChatRequest, http_request: Request) -> ChatResponse:
             detail="Chat agent is not available.",
         )
 
-    conversation_id = request.conversation_id or str(uuid.uuid4())
+    conversation_id = str(request.conversation_id or uuid.uuid4())
     config = {
         "configurable": {"thread_id": conversation_id},
         "recursion_limit": MAX_STEPS,

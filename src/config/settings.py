@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     # a strong value. Lives server-side on the caller — never in browser code.
     api_key: str = ""
 
+    # Origins the browser may call this API from, comma-separated. Empty means
+    # same-origin only. "*" is accepted outside production and refused inside
+    # it — a wildcard plus a shared key is how the key ends up in a bundle.
+    cors_origins: str = ""
+
     # --- Crawling ---
     # User-Agent sent on every request (both httpx and Playwright). Neutral by
     # design: it identifies the traffic as an automated research crawler without
@@ -96,6 +101,36 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env is Environment.PRODUCTION
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """Parsed CORS origins. Empty list = no cross-origin browser access."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    def assert_production_ready(self) -> None:
+        """Refuse to start production with a configuration that is silently open.
+
+        Both of these failed open rather than closed, which is why they are
+        checked at startup rather than trusted: an empty API_KEY served every
+        endpoint to anyone who could reach the host, and a wildcard CORS origin
+        invites the shared key into browser code where it is readable.
+        """
+        if not self.is_production:
+            return
+        problems = []
+        if not self.api_key:
+            problems.append("API_KEY is empty, which disables authentication")
+        if "*" in self.allowed_origins:
+            problems.append("CORS_ORIGINS is a wildcard; name the CRM's origin")
+        if not self.database_readonly_url:
+            problems.append(
+                "DATABASE_READONLY_URL is unset, so the chatbot would run its "
+                "generated SQL as the owner"
+            )
+        if problems:
+            raise RuntimeError(
+                "Refusing to start in production:\n  - " + "\n  - ".join(problems)
+            )
 
     @property
     def sources_registry_path(self) -> Path:

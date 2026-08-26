@@ -59,11 +59,31 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Schema, brought to head before anything serves. A one-shot: it runs to
+  # completion and exits, and the api waits for it.
+  #
+  # Previously a manual step, so a fresh volume served 500s reading
+  # 'relation "projects" does not exist' until someone remembered.
+  migrate:
+    build:
+      context: .
+      target: api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment: *container_env
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   # Collection, run on demand rather than served. Built from the worker target
   # because Nawy's new-launches page is JS-rendered and needs Chromium, which

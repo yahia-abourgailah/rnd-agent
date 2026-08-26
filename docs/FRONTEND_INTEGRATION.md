@@ -70,10 +70,11 @@ export async function GET(req: Request, { params }: { params: { path: string[] }
 
 Your components then call `/api/intel/insights/zones` and never see the key.
 
-> **CORS is currently open to all origins.** That is a development setting. It
-> makes calling us straight from the browser *work*, which is exactly the trap —
-> it works right up until the key is scraped from your bundle. Use the proxy.
-> We will restrict `allow_origins` to your domain before the API is public.
+> **CORS is closed by default (changed 2026-08-26).** Cross-origin browser
+> calls are refused unless your origin is named in `CORS_ORIGINS` on our side,
+> and production refuses to start with a wildcard. Tell us the CRM's origin if
+> you need it — but with the proxy above you do not, which is the point: a
+> browser that can call us directly is a browser holding the key.
 
 Wrong or missing key → `401 {"detail":"Invalid or missing API key"}`.
 
@@ -496,7 +497,8 @@ X-API-Key: <key>
 
 Response: `{"reply": "...", "conversation_id": "..."}`.
 
-Omit `conversation_id` on the first message; **echo the returned value back on
+`conversation_id` must be a **UUID this endpoint returned** — anything else is
+a `422`. Omit it on the first message; **echo the returned value back on
 every follow-up** or each turn starts a fresh conversation with no memory. Store
 it per chat session on your side.
 
