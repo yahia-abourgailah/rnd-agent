@@ -17,8 +17,10 @@ import sys
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from truth import fill, resolve
 
 from chatbot_agent.graph import build_graph
 
@@ -41,20 +43,23 @@ def _comparable(text: str) -> str:
     return re.sub(r"(?<=\d),(?=\d)", "", text.lower())
 
 
-def check(case: dict, output: str, tools_called: list[str]) -> list[str]:
+def check(
+    case: dict, output: str, tools_called: list[str], truth: dict[str, str]
+) -> list[str]:
     failures = []
     expect = case["expect"]
     haystack = _comparable(output)
-    for needle in expect.get("contains", []):
+    for needle in (fill(n, truth) for n in expect.get("contains", [])):
         if _comparable(needle) not in haystack:
             failures.append(f"missing {needle!r}")
-    for alternatives in expect.get("contains_any", []):
+    for raw_alternatives in expect.get("contains_any", []):
+        alternatives = [fill(option, truth) for option in raw_alternatives]
         # One fact, several correct phrasings: "0 projects" and "no projects"
         # are the same answer, and a case that accepts only one is testing
         # wording rather than correctness.
         if not any(_comparable(option) in haystack for option in alternatives):
             failures.append(f"none of {alternatives!r}")
-    for needle in expect.get("not_contains", []):
+    for needle in (fill(n, truth) for n in expect.get("not_contains", [])):
         if _comparable(needle) in haystack:
             failures.append(f"should not contain {needle!r}")
     for tool_name in expect.get("tools", []):
@@ -87,6 +92,11 @@ def main() -> None:
     cases = load()
     passed, failed = 0, []
 
+    # Resolved once, from the same catalogue the agent will query, so a
+    # recollection changes both sides together instead of breaking the suite.
+    truth = resolve()
+    print("resolved: " + ", ".join(f"{k}={v}" for k, v in sorted(truth.items())))
+
     graph = build_graph()
     for case in cases:
         try:
@@ -94,7 +104,7 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001 - one bad case must not abort the run
             failed.append((case["id"], [f"raised: {type(exc).__name__}: {exc}"], "error", ""))
             continue
-        failures = check(case, output, tools_called)
+        failures = check(case, output, tools_called, truth)
         if failures:
             failed.append((case["id"], failures, stop_reason, output))
         else:
