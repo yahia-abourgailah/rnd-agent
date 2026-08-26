@@ -26,6 +26,12 @@ def psycopg_dsn(sqlalchemy_url: str) -> str:
 
 @contextmanager
 def conversation_checkpointer() -> Iterator[PostgresSaver]:
+    """The saver the API serves with. Does NOT create its tables.
+
+    setup() issues DDL, and LangGraph's own guidance is to run it once at
+    deployment rather than at application start. Keeping it out of the serving
+    path is also what lets the API connect as a role with no DDL rights —
+    scripts/setup_checkpointer.py runs it alongside the migrations.
+    """
     with PostgresSaver.from_conn_string(psycopg_dsn(settings.database_url)) as saver:
-        saver.setup()
         yield saver

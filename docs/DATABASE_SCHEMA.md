@@ -16,17 +16,33 @@ table records it — **never edit it by hand**.
 
 ## 1. Access — what to provision
 
-There are two roles today. Add a third for your team rather than reusing either.
+Four roles, because four different things connect and they need different rights.
+Created by `scripts/setup_roles.sql`.
 
-| Role | Login | Purpose |
-|---|---|---|
-| `launch_intel` | yes | Owner. Superuser, owns every table, runs migrations and collection. |
-| `launch_intel_ro` | yes | `SELECT` on all tables in `public`. Used by the chatbot's SQL tool. |
+| Role | Login | Rights | Used by |
+|---|---|---|---|
+| `launch_intel_migrator` | yes | Owns the tables; the only role that may change the schema | The migrate step |
+| `launch_intel_app` | yes | SELECT/INSERT/UPDATE/DELETE. **No DDL** | API, collectors, scheduler |
+| `launch_intel_ro` | yes | SELECT only | The chatbot, whose SQL a language model writes |
+| `launch_intel` | yes | Superuser, owns the database | Bootstrap and DBA only — **nothing connects as it** |
+
+**No serving process runs as a superuser.** Verified: the app role can read and
+write rows and is refused `CREATE TABLE` ("permission denied for schema public")
+and `DROP TABLE` ("must be owner of table projects"); the read-only role is
+refused `DELETE`.
+
+> **Why `launch_intel` still exists.** It is the Postgres image's bootstrap user
+> (`POSTGRES_USER`) and the owner of the database itself, so dropping it would
+> break container initialisation and leave the database ownerless — and the
+> image recreates it on any fresh volume regardless. The security goal is met by
+> nothing *using* it: it appears in no connection string. If you want it gone
+> entirely, that means changing `POSTGRES_USER` and rebuilding the volume, which
+> is a migration rather than a grant.
 
 ### What we recommend for your team
 
 A **separate read-only role**, so its access can be revoked or audited without
-touching the two above:
+touching the four above:
 
 ```sql
 CREATE ROLE db_team_ro LOGIN PASSWORD '<generate a strong one>';
@@ -54,9 +70,6 @@ what is currently in the row. See §6.
 
 ### Two things to know before connecting
 
-- **`launch_intel` is a superuser and owns everything.** That is convenient and
-  wrong for production; splitting owner from migrator is worth doing when you
-  take over operations.
 - **`checkpoint*` tables are not ours.** They belong to the chatbot's LangGraph
   checkpointer, which creates and manages them itself. Exclude them from any
   migration tooling you point at this database — an autogenerate pass will
@@ -498,8 +511,8 @@ FROM units WHERE project_id = $1;
 
 1. **`sources.is_active` is stale** and contradicts reality. Do not filter on it.
 2. **Legacy tables still exist** (§7).
-3. **`launch_intel` is a superuser and owns everything** — owner and migrator
-   should be separate roles in production.
+3. **`launch_intel` remains as the bootstrap superuser** but is used by nothing;
+   see the note in §1 for why it cannot simply be dropped.
 4. **`developers.projects_count`** is the source's own claim, not our count, and
    the two disagree.
 5. **Snapshot history is 4 runs deep.** Nothing time-series is meaningful yet.

@@ -42,8 +42,12 @@ services:
       target: api
     # Hostnames, not localhost: inside the network the database is `postgres`.
     # These override anything in env_file, which is written for host-side runs.
+    # Least privilege per process: the API and collectors read and write rows
+    # but cannot change the schema, and the chatbot — whose SQL a language
+    # model writes — can only read. Roles are created by
+    # scripts/setup_roles.sql; see docs/DATABASE_SCHEMA.md.
     environment: &container_env
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-launch_intel}:${POSTGRES_PASSWORD:-launch_intel}@postgres:5432/${POSTGRES_DB:-launch_intel}
+      DATABASE_URL: postgresql+psycopg://launch_intel_app:${POSTGRES_APP_PASSWORD:-app_local_dev}@postgres:5432/${POSTGRES_DB:-launch_intel}
       DATABASE_READONLY_URL: postgresql+psycopg://launch_intel_ro:${POSTGRES_RO_PASSWORD:-ro_local_dev}@postgres:5432/${POSTGRES_DB:-launch_intel}
       REDIS_URL: redis://redis:6379/0
       ENV_FILE: ""
@@ -76,9 +80,18 @@ services:
     build:
       context: .
       target: api
-    command: ["alembic", "upgrade", "head"]
+    # Both schemas: Alembic owns the catalogue, LangGraph owns the checkpoint
+    # tables. Neither belongs in a serving process.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python scripts/setup_checkpointer.py
     restart: "no"
-    environment: *container_env
+    # The only service that connects as the owner: it is the only one that
+    # changes the schema.
+    environment:
+      <<: *container_env
+      DATABASE_URL: postgresql+psycopg://launch_intel_migrator:${POSTGRES_APP_PASSWORD:-app_local_dev}@postgres:5432/${POSTGRES_DB:-launch_intel}
     env_file:
       - .env
     depends_on:

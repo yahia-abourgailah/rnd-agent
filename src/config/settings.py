@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # row cap so a SELECT * on launches can't flood the model's context.
     chatbot_sql_timeout_seconds: float = 15.0
     chatbot_sql_max_rows: int = 100
+    # Token budget for the conversation replayed to the model each turn.
+    # gemma-4 has a 32k window; this leaves room for the system prompt, the
+    # tool schemas and the answer. Without a bound the node replayed the whole
+    # thread — including every SQL result — and a long conversation eventually
+    # exceeded the window mid-session.
+    chatbot_context_tokens: int = 16000
 
     # --- Slack (TODO(phase-later)) ---
     slack_bot_token: str = ""
