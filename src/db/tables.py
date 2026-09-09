@@ -240,6 +240,9 @@ class Project(Base):
     raw: Mapped[dict | None] = mapped_column(_Json)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Set when the source stopped listing this project. Never hard-deleted: the
+    # row is the only record that the project existed.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Dedup: points at the canonical project when this row is the same real
     # project reported by another source. NULL = canonical / standalone.
@@ -308,6 +311,7 @@ class Unit(Base):
 
     raw: Mapped[dict | None] = mapped_column(_Json)
     last_synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         UniqueConstraint("external_ref", name="uq_units_ref"),

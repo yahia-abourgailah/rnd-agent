@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from collect.absence import Coverage
 from db.engine import session_scope
 from db.tables import (
     Amenity as AmenityRow,
@@ -169,12 +170,18 @@ def _upsert_entities(rows: list[dict], table, update_cols: list[str]) -> dict[st
         for start in range(0, len(unique_rows), _UPSERT_CHUNK):
             chunk = unique_rows[start : start + _UPSERT_CHUNK]
             stmt = insert(table).values(chunk)
+            updates = {
+                c: func.coalesce(stmt.excluded[c], getattr(table, c))
+                for c in update_cols
+            }
+            # A row the source is listing again is live again. Not COALESCEd
+            # like the rest: the whole point is to overwrite a retirement, and
+            # coalescing against the stored value would preserve it forever.
+            if hasattr(table, "deleted_at"):
+                updates["deleted_at"] = None
             stmt = stmt.on_conflict_do_update(
                 index_elements=["external_ref"],
-                set_={
-                    c: func.coalesce(stmt.excluded[c], getattr(table, c))
-                    for c in update_cols
-                },
+                set_=updates,
             ).returning(table.id, table.external_ref)
             for row_id, ref in session.execute(stmt).all():
                 id_map[ref] = row_id
@@ -600,3 +607,57 @@ def entity_counts() -> dict[str, int]:
             name: session.scalar(select(func.count()).select_from(table))
             for name, table in tables.items()
         }
+
+
+_RETIRABLE = {"projects": ProjectRow, "units": UnitRow}
+
+
+def catalog_now() -> datetime:
+    """The database's clock, for use as a run's start marker.
+
+    Taken from the same clock that stamps last_synced_at, so the boundary a
+    sweep compares against does not depend on the skew between two machines —
+    skew in one direction retires rows the run has just written.
+    """
+    with session_scope() as session:
+        return session.scalar(select(func.clock_timestamp()))
+
+
+def coverage_for(table: str, source: str, run_started_at: datetime) -> Coverage:
+    """Live rows this source has in `table`, and how many the run touched.
+
+    A row the run wrote carries a last_synced_at at or after the moment the run
+    started, because the upsert always writes that column even when nothing
+    else about the row changed.
+    """
+    row = _RETIRABLE[table]
+    with session_scope() as session:
+        existing, touched = session.execute(
+            select(
+                func.count(row.id),
+                func.count(row.id).filter(row.last_synced_at >= run_started_at),
+            )
+            .join(SourceRow, SourceRow.id == row.source_id)
+            .where(SourceRow.name == source, row.deleted_at.is_(None))
+        ).one()
+    return Coverage(existing=existing, touched=touched)
+
+
+def retire_absent(table: str, source: str, run_started_at: datetime) -> int:
+    """Mark every live row of this source the run did not touch as retired.
+
+    An UPDATE, never a DELETE: the row is the only record that the project or
+    unit ever existed, and a re-listing clears deleted_at through the upsert.
+    """
+    row = _RETIRABLE[table]
+    with session_scope() as session:
+        result = session.execute(
+            update(row)
+            .where(
+                row.source_id.in_(select(SourceRow.id).where(SourceRow.name == source)),
+                row.deleted_at.is_(None),
+                row.last_synced_at < run_started_at,
+            )
+            .values(deleted_at=func.now())
+        )
+        return result.rowcount

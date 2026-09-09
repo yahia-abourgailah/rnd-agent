@@ -11,7 +11,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_session
-from api.queries import amenities_for, canonical_area_name, join_areas, scoped
+from api.queries import (
+    amenities_for,
+    canonical_area_name,
+    join_areas,
+    live_units,
+    scoped,
+)
 from api.schemas import (
     PriceSnapshot,
     ProjectDetail,
@@ -156,7 +162,7 @@ def project_detail(
     unit_records = session.execute(
         select(
             Unit.price, Unit.unit_area_sqm, Unit.bedrooms, Unit.property_type, Unit.finishing
-        ).where(Unit.project_id == canonical_id)
+        ).where(Unit.project_id == canonical_id, live_units())
     ).all()
     units = summarise_units([UnitRow(*r) for r in unit_records])
 
@@ -164,7 +170,7 @@ def project_detail(
         select(func.distinct(Source.name))
         .select_from(Unit)
         .join(Source, Source.id == Unit.source_id)
-        .where(Unit.project_id == canonical_id)
+        .where(Unit.project_id == canonical_id, live_units())
     ).all()
 
     history = session.execute(

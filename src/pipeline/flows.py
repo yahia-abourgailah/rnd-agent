@@ -4,9 +4,11 @@ import sys
 
 from prefect import flow
 
+from collect.absence import AbsenceReport, decide
 from collect.registry import get_collector_class
 from collect.report import RunReport, StopReason, evaluate
 from collect.snapshot import delisted_snapshots, snapshots_for
+from config.settings import settings
 from db import repository as repo
 from db.dedup_checks import check_dedup
 from dedup import matcher, resolver
@@ -84,6 +86,11 @@ async def collect_source(
         limit=limit,
     )
 
+    # Taken before the first write. Taken after, rows the run creates in its
+    # own first moments look untouched and are retired by the run that wrote
+    # them.
+    run_started_at = None if dry_run else repo.catalog_now()
+
     try:
         result = await collector.collect()
     except Exception as exc:
@@ -129,8 +136,53 @@ async def collect_source(
         )
     repo.save_availability(snapshots, project_map)
 
+    # Only a full run can tell absence from "not reached yet", for the same
+    # reason the delisted snapshots above are limited to one.
+    if limit is None:
+        _retire_absent(source_name, run_started_at)
+
     logger.info(
         "collect source=%s stop_reason=complete counts=%s", source_name, report.counts
+    )
+    return report
+
+
+def _retire_absent(source_name: str, run_started_at) -> AbsenceReport:
+    """Retire the rows this run did not touch, unless it covered too little.
+
+    Projects and units are decided separately: Property Finder publishes no
+    units at all, so one shared verdict would either block its project sweep or
+    let a source with no unit coverage retire every unit it has.
+    """
+    decisions = {}
+    retired = {}
+    for table in ("projects", "units"):
+        coverage = repo.coverage_for(table, source_name, run_started_at)
+        decision = decide(coverage, settings.absence_max_shortfall)
+        decisions[table] = decision
+        if not decision.retire:
+            logger.warning(
+                "absence sweep skipped source=%s table=%s %s",
+                source_name,
+                table,
+                decision.reason,
+            )
+            retired[table] = 0
+            continue
+        retired[table] = repo.retire_absent(table, source_name, run_started_at)
+
+    report = AbsenceReport(
+        source=source_name,
+        projects=decisions["projects"],
+        units=decisions["units"],
+        retired_projects=retired["projects"],
+        retired_units=retired["units"],
+    )
+    logger.info(
+        "absence sweep source=%s retired_projects=%s retired_units=%s",
+        source_name,
+        report.retired_projects,
+        report.retired_units,
     )
     return report
 

@@ -17,7 +17,13 @@ from api.calculations import (
 from api.dependencies import get_session
 from api.envelope import meta_for
 from api.product_gaps import DEFAULT_MIN_ZONES, GAP, Combination, find_gaps
-from api.queries import canonical_area_city, canonical_area_name, join_areas, scoped as _scoped
+from api.queries import (
+    canonical_area_city,
+    canonical_area_name,
+    join_areas,
+    live_units,
+    scoped as _scoped,
+)
 from api.registry import REGISTRY
 from api.schemas import (
     ComparableZoneRow,
@@ -199,7 +205,7 @@ def _median_price_per_sqm(
             ).select_from(Project)
         )
         .join(Unit, Unit.project_id == Project.id)
-        .where(Unit.price.isnot(None), Unit.unit_area_sqm > 0)
+        .where(live_units(), Unit.price.isnot(None), Unit.unit_area_sqm > 0)
         .group_by(canonical_area_name()),
         source,
         zone,

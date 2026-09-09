@@ -7,7 +7,7 @@ endpoints cannot drift into disagreeing about what they mean.
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased
 
-from db.tables import Amenity, Area, Project, ProjectAmenity, Source
+from db.tables import Amenity, Area, Project, ProjectAmenity, Source, Unit
 
 #: The canonical side of an area's self-link. A duplicate area points at the row
 #: another source's spelling was merged into.
@@ -44,6 +44,21 @@ def join_areas(stmt):
     return stmt.join(Area, Area.id == Project.area_id).outerjoin(
         CanonicalArea, CanonicalArea.id == Area.canonical_id
     )
+
+
+def live_projects():
+    """Projects the source still lists.
+
+    A project a portal has withdrawn keeps its row — it is the only record the
+    project existed — so every read has to say it wants the live ones.
+    """
+    return Project.deleted_at.is_(None)
+
+
+def live_units():
+    """Units the source still lists. The project-level counterpart is applied
+    by `scoped`, which every project read already goes through."""
+    return Unit.deleted_at.is_(None)
 
 
 def zone_filter(zone: str):
@@ -92,11 +107,16 @@ def scoped(
     a caller that already selects the source name; joining twice raises "table
     name sources specified more than once".
 
+    Retired projects are excluded unconditionally: a withdrawn project is not a
+    smaller market, it is one that no longer exists, and no endpoint has ever
+    wanted to count one.
+
     `areas_joined` must be True when the caller has already joined the area and
     its canonical — the zone filter needs those columns, so it cannot avoid the
     join the way the source filter does, and the caller is the only one that
     knows.
     """
+    stmt = stmt.where(live_projects())
     if dedup:
         stmt = stmt.where(Project.canonical_id.is_(None))
     if source:

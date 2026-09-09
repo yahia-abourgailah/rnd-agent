@@ -119,6 +119,12 @@ class Settings(BaseSettings):
         description="Minimum delay between requests to the same host.",
     )
 
+    # A collection that reached less than this share short of the catalogue may
+    # not retire what it missed. Sized above the churn a healthy run shows and
+    # far below a partial scrape: at 5%, a Nawy run reaching 1,744 of 1,835
+    # projects still sweeps, while one truncated at 1,500 does not.
+    absence_max_shortfall: float = 0.05
+
     log_level: str = "INFO"
 
     @property
