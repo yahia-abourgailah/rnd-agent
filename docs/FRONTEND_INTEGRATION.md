@@ -97,6 +97,12 @@ cheapest unit currently listed — not an average and not a fixed price. Label i
 "from EGP X" in the UI. `currency` is returned per project; today it is always
 `"EGP"`, but read it rather than assuming.
 
+**Withdrawn projects disappear from every count.** When a portal stops listing
+a project, its row is retired and every endpoint excludes it from that moment.
+A zone's project count can therefore go *down* between two reads without anything
+being broken. Nothing is ever hard-deleted, so a project that comes back returns
+with its history intact.
+
 **Deduplication.** Nawy and Property Finder both list roughly 20% of the same
 projects. Every endpoint takes `dedup` and defaults to `true`, which counts each
 real project once. **Leave it alone** unless you are building a per-source
@@ -535,9 +541,10 @@ figure to forward to a client unchecked.
   connected. Anything labelled "the market" means those two.
 - **Primary and off-plan only.** Resale is deliberately excluded, so unit counts
   are lower than a public portal's and are not comparable to one.
-- **Collection is not yet scheduled.** Runs are triggered manually today, so
-  `first_seen_at` and price history advance in steps, not continuously. The
-  change feed is only as fresh as the last run.
+- **Collection runs on a schedule.** Nawy every 6 hours, Property Finder every
+  12, and the dedup pass daily at 05:00 Africa/Cairo. `meta.captured_at` is the
+  authority on how fresh a given answer is — read it rather than assuming a
+  cadence.
 - **Duplicate rate is ~16% for projects and ~26% for developers** — that is what
   dedup is removing. `/monitoring/quality` reports it live; it is a useful
   internal health panel and a bad thing to show a client.
