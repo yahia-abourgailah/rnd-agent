@@ -229,6 +229,11 @@ class Project(Base):
     # True when this project is currently a "launch" (recently on market).
     is_launch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     delivery_date: Mapped[str | None] = mapped_column(String(64))
+
+    down_payment_pct: Mapped[float | None] = mapped_column(Float)
+    installment_years: Mapped[float | None] = mapped_column(Float)
+    monthly_installment: Mapped[float | None] = mapped_column(Float)
+
     image_url: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
 
@@ -255,6 +260,18 @@ class Project(Base):
         ),
         CheckConstraint(
             "min_price IS NULL OR min_price >= 0", name="ck_projects_min_price_non_negative"
+        ),
+        CheckConstraint(
+            "down_payment_pct IS NULL OR down_payment_pct BETWEEN 0 AND 100",
+            name="ck_projects_down_payment_pct_is_percentage",
+        ),
+        CheckConstraint(
+            "installment_years IS NULL OR installment_years >= 0",
+            name="ck_projects_installment_years_non_negative",
+        ),
+        CheckConstraint(
+            "monthly_installment IS NULL OR monthly_installment >= 0",
+            name="ck_projects_monthly_installment_non_negative",
         ),
         CheckConstraint(
             "property_types IS NULL OR ("

@@ -145,3 +145,14 @@ def test_an_unknown_completeness_value_is_rejected():
     response = _client([FULL]).get("/insights/payment-terms?completeness=nonsense")
 
     assert response.status_code == 422
+
+
+def test_the_figures_are_read_from_columns_not_from_the_raw_payload():
+    """These two figures used to be dug out of `projects.raw` with one JSON path
+    per source, inside the SQL. A portal renaming either key emptied the
+    endpoint silently; the collector owns those paths now."""
+    from api.routes.insights import _down_payment, _installment_years
+    from db.tables import Project
+
+    assert _down_payment() is Project.down_payment_pct
+    assert _installment_years() is Project.installment_years

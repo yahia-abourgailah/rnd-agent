@@ -136,3 +136,23 @@ def test_district_is_taken_at_the_same_granularity_as_nawy_zones(projects):
 
     assert district and city
     assert district != city
+
+
+def test_down_payment_lands_in_a_column(projects):
+    """Property Finder states the figure at the top level, where Nawy nests it."""
+    published = next(p for p in projects if p.get("downPaymentPercentage"))
+
+    project = pf.map_project(published)
+
+    assert project.down_payment_pct == float(published["downPaymentPercentage"])
+
+
+def test_installment_years_stay_unread(projects):
+    """`paymentPlans` holds bare unlabelled strings, so reading them as years
+    would put a guess on the financing benchmark."""
+    with_plans = next((p for p in projects if p.get("paymentPlans")), None)
+    assert with_plans is not None
+
+    project = pf.map_project(with_plans)
+
+    assert project.installment_years is None

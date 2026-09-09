@@ -80,3 +80,28 @@ def test_areas_endpoint_supplies_no_city_so_compounds_must():
 
     from_compounds = nc.areas_from_compounds(_load("nawy_compounds.json"))
     assert any(area.city for area in from_compounds)
+
+
+def test_payment_terms_land_in_columns(compounds):
+    """The insights API read these two figures out of `raw` with source-specific
+    JSON paths; they are collected into typed columns now."""
+    priced = next(
+        c for c in compounds if (c.get("developerPlan") or {}).get("downPaymentPercentage")
+    )
+    plan = priced["developerPlan"]
+
+    project = nc.map_compound(priced, set())
+
+    assert project.down_payment_pct == plan["downPaymentPercentage"]
+    assert project.installment_years == plan["numberOfInstallmentYears"]
+
+
+def test_a_compound_with_no_plan_still_maps(compounds):
+    """A missing plan is missing terms, not a dropped project."""
+    without_plan = dict(compounds[0], developerPlan=None)
+
+    project = nc.map_compound(without_plan, set())
+
+    assert project is not None
+    assert project.down_payment_pct is None
+    assert project.installment_years is None

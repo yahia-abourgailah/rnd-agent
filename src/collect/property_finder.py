@@ -21,6 +21,7 @@ import re
 from datetime import UTC, datetime
 
 from collect.base import CollectionResult, merge_by_source_id
+from collect.field_map import PaymentTermsMap, read_terms
 from models import (
     Amenity,
     Area,
@@ -34,6 +35,11 @@ from watch.fetcher import Fetcher
 logger = logging.getLogger(__name__)
 
 SOURCE = "property_finder"
+
+#: Property Finder states a down payment at the top level of a project record.
+#: Its `paymentPlans` array holds bare strings ("5", "15") that the feed does
+#: not label, so instalment years stay unread rather than guessed at.
+PAYMENT_TERMS = PaymentTermsMap(down_payment_pct="downPaymentPercentage")
 
 _LISTING_URL = "https://www.propertyfinder.eg/en/new-projects"
 _NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL)
@@ -181,6 +187,16 @@ def map_project(raw: dict) -> Project | None:
     price = raw.get("startingPrice") or price_range.get("min")
     images = raw.get("images") or []
     delivery = raw.get("deliveryDate") or ""
+    terms, problems = read_terms(raw, PAYMENT_TERMS)
+    for problem in problems:
+        logger.warning(
+            "%s project %s: %s at %s is unusable (%s)",
+            SOURCE,
+            raw.get("id"),
+            problem.field,
+            problem.path,
+            problem.reason,
+        )
     return Project(
         source=SOURCE,
         source_id=str(raw["id"]),
@@ -193,6 +209,9 @@ def map_project(raw: dict) -> Project | None:
         property_types=normalize_property_types(raw.get("propertyTypes") or []),
         is_launch=_is_launch(raw),
         delivery_date=delivery_year(delivery),
+        down_payment_pct=terms.down_payment_pct,
+        installment_years=terms.installment_years,
+        monthly_installment=terms.monthly_installment,
         image_url=images[0] if images else None,
         description=location.get("fullName"),
         amenity_source_ids=[str(a["id"]) for a in _amenity_entries(raw)],

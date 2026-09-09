@@ -22,6 +22,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 
 from collect.base import CollectionResult, merge_by_source_id
+from collect.field_map import PaymentTermsMap, read_terms
 from models import (
     Area,
     Availability,
@@ -52,6 +53,13 @@ _DEVELOPERS_API = "https://listing-api.nawy.com/v1/developers"
 _AREAS_API = "https://listing-api.nawy.com/v1/areas"
 _COMPOUNDS_API = "https://listing-api.nawy.com/v1/search/compounds"
 _NEW_LAUNCHES_URL = "https://www.nawy.com/new-launches"
+
+#: Where Nawy publishes each payment figure on a compound record. It states no
+#: monthly instalment at compound level, so that path stays unset.
+PAYMENT_TERMS = PaymentTermsMap(
+    down_payment_pct="developerPlan.downPaymentPercentage",
+    installment_years="developerPlan.numberOfInstallmentYears",
+)
 
 _PAGE_SIZE = 50  # entity endpoints accept up to 50; larger is rejected
 _MAX_ENTITY_PAGES = 200  # safety stop for the total-less developers endpoint
@@ -184,12 +192,28 @@ def _plan_field(raw: dict, field: str):
     return None
 
 
+def _payment_terms(raw: dict):
+    """The compound's published terms, logging any figure that could not be read."""
+    terms, problems = read_terms(raw, PAYMENT_TERMS)
+    for problem in problems:
+        logger.warning(
+            "%s compound %s: %s at %s is unusable (%s)",
+            SOURCE,
+            raw.get("id"),
+            problem.field,
+            problem.path,
+            problem.reason,
+        )
+    return terms
+
+
 def map_compound(raw: dict, launch_ids: set[int]) -> Project | None:
     if raw.get("id") is None or not raw.get("name"):
         return None
     property_types = normalize_property_types(
         pt["name"] for pt in (raw.get("propertyTypes") or []) if pt.get("name")
     )
+    terms = _payment_terms(raw)
     return Project(
         source=SOURCE,
         source_id=str(raw["id"]),
@@ -202,6 +226,9 @@ def map_compound(raw: dict, launch_ids: set[int]) -> Project | None:
         property_types=property_types,
         is_launch=raw.get("id") in launch_ids,
         delivery_date=delivery_year(_plan_field(raw, "readyBy")),
+        down_payment_pct=terms.down_payment_pct,
+        installment_years=terms.installment_years,
+        monthly_installment=terms.monthly_installment,
         image_url=raw.get("imageUrl"),
         description=raw.get("subtitle"),
         raw=raw,

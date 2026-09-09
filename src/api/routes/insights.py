@@ -522,18 +522,15 @@ FULL_TERMS = "down_payment_and_installments"
 DOWN_PAYMENT_ONLY = "down_payment_only"
 
 
-# Down-payment % lives in different places per source: Nawy nests it under
-# developerPlan, Property Finder puts it at the top level. Coalesce both.
+# Each source's own path to these figures is declared by its collector
+# (collect/field_map.py) and resolved at collection time, so reading them here
+# is a column read rather than two source-specific paths into a JSON payload.
 def _down_payment():
-    return func.coalesce(
-        cast(Project.raw["developerPlan"]["downPaymentPercentage"].astext, Float),
-        cast(Project.raw["downPaymentPercentage"].astext, Float),
-    )
+    return Project.down_payment_pct
 
 
 def _installment_years():
-    # Only Nawy exposes installment years on the listing.
-    return cast(Project.raw["developerPlan"]["numberOfInstallmentYears"].astext, Float)
+    return Project.installment_years
 
 
 @router.get("/payment-terms", response_model=PaymentTermsResponse)

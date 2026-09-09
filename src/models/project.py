@@ -31,6 +31,12 @@ class Project(BaseModel):
     property_types: list[str] = Field(default_factory=list)
     is_launch: bool = False
     delivery_date: CleanStr | None = None
+    #: What the source published about how the project is paid for. Read
+    #: through the source's declared paths (collect.field_map), not dug out of
+    #: `raw` at query time.
+    down_payment_pct: float | None = None
+    installment_years: float | None = None
+    monthly_installment: float | None = None
     image_url: str | None = None
     description: CleanStr | None = None
     #: The source's own ids for the amenities this project offers. Resolved
