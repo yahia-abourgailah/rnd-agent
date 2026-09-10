@@ -1,6 +1,4 @@
-import asyncio
 import logging
-import sys
 
 from prefect import flow
 
@@ -13,15 +11,6 @@ from db import repository as repo
 from db.dedup_checks import check_dedup
 from dedup import matcher, resolver
 from dedup.normalize import normalize_area_name
-from pipeline.tasks import (
-    extract_candidates,
-    fetch_source_pages,
-    find_changed_candidates,
-    load_source_config,
-    persist_launches,
-)
-from watch import ChangeDetector
-from watch.fetcher import Fetcher
 
 logger = logging.getLogger(__name__)
 
@@ -29,45 +18,13 @@ logger = logging.getLogger(__name__)
 #: record count cannot see: the expected number of rows, every field empty.
 #: Values sit below what each source actually delivers, measured on a full run.
 COVERAGE_FLOORS: dict[str, dict[str, float]] = {
-    "nawy": {"name": 0.99},
-    "property_finder": {"name": 0.99, "delivery_date": 0.8},
+    # Nawy's price now depends on how the scraper captured each row: only the
+    # listing-shaped rows carry one, and they are 68.8% of the catalogue. If
+    # the scraper stops capturing them, the row count stays at 1,934 while the
+    # prices drain away — the exact failure a record count cannot see.
+    "nawy": {"name": 0.99, "min_price": 0.5},
+    "property_finder": {"name": 0.99, "delivery_date": 0.8, "min_price": 0.8},
 }
-
-
-@flow(name="crawl-one-source")
-async def crawl_one_source(source_name: str) -> int:
-    """
-    Crawl one source -> store the raw payload -> detect change -> extract ->
-    persist. Returns the number of launches saved.
-
-    Deliberately thin — every decision (what changed, how to parse, how to
-    extract) lives in watch/, extract/ and db/ so those stages stay testable
-    without Prefect running at all.
-
-    TODO(phase2): dedup.resolver plugs in between extract and persist, so a
-      launch seen on several sources merges instead of inserting duplicates.
-    TODO(phase3): notify.router plugs in after a launch is persisted as new.
-    """
-    source = load_source_config(source_name)
-    pages = await fetch_source_pages(source)
-
-    detector = ChangeDetector()
-    candidates = find_changed_candidates(source, pages, detector)
-
-    if not candidates:
-        logger.info("No new/changed content for source=%s", source_name)
-        return 0
-
-    launches = extract_candidates(candidates)
-    saved = persist_launches(launches)
-
-    logger.info("source=%s saved=%d", source_name, saved)
-    return saved
-
-
-if __name__ == "__main__":
-    source_name = sys.argv[1] if len(sys.argv) > 1 else "generic_developer_demo"
-    asyncio.run(crawl_one_source(source_name))
 
 
 @flow(name="collect-one-source")
@@ -81,10 +38,7 @@ async def collect_source(
     inferred from whatever ends up in the tables.
     """
     collector_class = get_collector_class(source_name)
-    collector = collector_class(
-        fetcher=Fetcher(rate_limit_seconds=collector_class.rate_limit_seconds),
-        limit=limit,
-    )
+    collector = collector_class(limit=limit)
 
     # Taken before the first write. Taken after, rows the run creates in its
     # own first moments look untouched and are retired by the run that wrote

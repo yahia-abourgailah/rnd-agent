@@ -117,7 +117,6 @@ Row counts are live as of 2026-08-19.
 | `project_amenities` | 10,056 | 1.3 MB | Which project offers which amenity. |
 | `sources` | 4 | 48 kB | Registry of data sources. |
 | `alembic_version` | 1 | 24 kB | Migration bookkeeping. Do not touch. |
-| `launches`, `raw_content`, `fetch_log` | 0 | — | **Legacy, all empty.** See §7. |
 | `checkpoint*` (4 tables) | ~170 | 500 kB | Chatbot conversation state. Not ours. |
 
 ---
@@ -454,19 +453,24 @@ Everything is written by our collection pipeline. Nothing else should write.
 and overwrites with what the source currently says. If a value is wrong, it is
 wrong at the source or in our mapping — tell us rather than patching the row.
 
-Collection cadence: Nawy every 6h, Property Finder every 12h, dedup daily at
-05:00 Africa/Cairo.
+Collection cadence: Nawy daily at 02:00, Property Finder daily at 03:00, dedup
+daily at 05:00 Africa/Cairo. Both sources are read from the R&D scraper
+project's database, which is itself refreshed in occasional batches — so a run
+that changes nothing is normal, and the run log states how old the scraper's
+copy is.
 
 ---
 
-## 7. Legacy tables — ignore, do not build on
+## 7. Tables that used to be here
 
-`launches`, `raw_content`, `fetch_log` are from an earlier crawl-and-extract
-design that the current pipeline replaced. **All three are empty and nothing
-writes to them.** They are still in the schema because dropping them needs a
-migration nobody has written yet.
+`launches`, `raw_content` and `fetch_log` were from an earlier
+crawl-and-extract design. All three were empty, nothing read them, and they
+were **dropped on 2026-09-10** by migration `d2e3f4a5b6c7`, along with the
+`watch/` and `extract/` code that wrote them.
 
-Do not include them in any integration.
+If you have an integration that still names one of them, it was reading an
+empty table: the launch feed is `/launches` over the catalogue, and whether a
+project is a launch is `projects.is_launch`.
 
 ---
 

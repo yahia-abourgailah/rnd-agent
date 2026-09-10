@@ -15,31 +15,31 @@ alerts, and a chatbot over the data.
 ## 1. The pipeline (mental model)
 
 ```
-Watch → Extract → Dedup → Store → Notify
-  ✅       ✅        ✅       ✅       🚧
+Collect → Dedup → Store → Serve → Notify
+   ✅        ✅       ✅       ✅       🚧
 ```
 
-> **Dedup is now built for the relational catalogue** (cross-source, see §5a).
-> The flat-`launches` launch-detection path still has no dedup (teammate's).
-> An **insights API** (§6) and **API-key auth** now sit on top of the catalogue.
+> There used to be a Watch → Extract stage in front of this, crawling competitor
+> pages and having an LLM pull launches out of them into a flat `launches`
+> table. **It was retired on 2026-09-10** (§9). Nothing ever read that table
+> back, and both portals are now read from the R&D scraper project's database
+> instead — which is where the crawling that matters already happens.
 
-Each stage is a self-contained module under `src/`. Stages
-communicate only through the shared Pydantic models in `models/`. Two design
-rules hold throughout:
+Each stage is a self-contained module under `src/`. Stages communicate only
+through the shared Pydantic models in `models/`. Two design rules hold
+throughout:
 
-- **Detection before extraction:** fetch cheaply, hash the content, and only
-  pay for the LLM on pages that actually changed.
+- **Map at the boundary:** a source's shape stops at `collect/`. Everything
+  downstream sees contract models, so no query, report or endpoint has to know
+  which portal a row came from.
 - **Thin flows, fat stages:** `pipeline/flows.py` only wires stages in order;
   all real logic lives in the stage modules, so everything is testable without
   Prefect running.
 
-**Two data models now coexist:**
-1. The original flat `launches` table — produced by the Watch→Extract pipeline
-   above (new-launch detection).
-2. A **relational model** — `sources`, `developers`, `areas`, `projects`,
-   `units`, `availability` — populated by a **backfill** from Nawy's structured
-   API. This is the mentor's "past + connected" ask (§5), now **BUILT and
-   loaded**. The flat `launches` table links into it via a nullable `project_id`.
+**One data model:** `sources`, `developers`, `areas`, `projects`, `units`,
+`amenities`, `availability` — populated by reading the scraper project's
+`realestate.*` tables in `tai_ai_db`. This is the mentor's "past + connected"
+ask (§5), **BUILT and loaded**.
 
 ---
 
@@ -47,23 +47,16 @@ rules hold throughout:
 
 | Area | Status | Notes |
 |---|---|---|
-| Shared contract (`models/`) | ✅ | `Launch`, `SourceConfig`, `SourceEvidence`, `RawPage`, `Candidate` |
-| **Watch** — fetcher | ✅ | Playwright (JS) + httpx (JSON), retries w/ exponential backoff, per-source rate limits, neutral User-Agent |
-| **Watch** — change detector | ✅ | sha256 hash; still uses a local JSON file (see Known Issue #4) |
-| **Watch** — Nawy adapter | ✅ | reads Nawy's embedded `__NEXT_DATA__` JSON + enriches via its listing API |
-| **Extract** | ✅ | ScrapeGraphAI + company `gemma-4`; Arabic/English; many launches per page |
-| **Store** | ✅ | Postgres: `launches`, `raw_content`, `fetch_log` (Alembic-managed) |
-| **Relational model** | ✅ | `sources`, `developers`, `areas`, `projects`, `units`, `availability` — connected by FKs (Alembic-managed). See §5. |
-| **Backfill (Nawy)** | ✅ | `scripts/collect.py --source nawy` — full catalogue into the relational tables. |
-| **Backfill (Property Finder)** | ✅ | `scripts/collect.py --source property_finder` — 2nd live source (1,341 projects). See §5a. |
+| Shared contract (`models/`) | ✅ | `Developer`, `Area`, `Project`, `Unit`, `Amenity`, `Availability`, plus the `PropertyType` vocabulary |
+| **Collect** — Nawy | ✅ | `scripts/collect.py --source nawy` — read from the scraper project's database. See §5. |
+| **Collect** — Property Finder | ✅ | `scripts/collect.py --source property_finder` — same database, 2nd source. See §5a. |
+| **Relational model** | ✅ | `sources`, `developers`, `areas`, `projects`, `units`, `amenities`, `availability` — connected by FKs (Alembic-managed). See §5. |
 | **Cross-source dedup** | ✅ | `scripts/dedup.py` — matches the same developer/project across sources, links via `canonical_id`. See §5b. |
-| **Insights API** | ✅ | 8 read endpoints (FastAPI) over the catalogue + CORS + API-key auth. See §6. |
-| Infra | ✅ | Docker (Postgres+pgvector, Redis), 3 environments (dev/staging/prod), GitHub |
-| Tests | ✅ | 53 passing, fully offline (saved fixtures + mocked LLM) |
-
-**End-to-end proof (launch detection):** `python scripts/run_source.py --source
-nawy` fetches Nawy's new-launches page, extracts ~24 launches with `gemma-4`, and
-writes them to the flat `launches` table — queryable by price/zone/developer.
+| **Insights API** | ✅ | 18 read endpoints (FastAPI) over the catalogue + CORS + API-key auth. See §6. |
+| **Chatbot** | ✅ | LangGraph agent answering in SQL over the catalogue, on a read-only role |
+| **Health** | ✅ | `/health` liveness, `/health/ready` readiness (own DB gates it; scraper DB reported, never fatal) |
+| Infra | ✅ | Docker (Postgres+pgvector, Redis), 3 environments (dev/staging/prod), CI on GitHub |
+| Tests | ✅ | 777 passing, **fully offline** — no database, no network, no LLM |
 
 **End-to-end proof (relational backfill, 2 sources):** the backfill loaded Nawy
 (1,830 projects) + Property Finder (1,341 projects) = **3,171 project rows, 874
@@ -85,18 +78,21 @@ phases ("La Vista 1..7") stay distinct.
   `source_id` FK. `is_active` marks which sources are live — **Nawy and Property
   Finder are both active**; SODIC/Palm Hills are registered but not built.
 
-### The two live sources
-Both are Next.js apps that server-render their data into a `__NEXT_DATA__`
-`<script>` tag, so we read structured JSON directly (no LLM):
-- **Nawy** — `listing-api.nawy.com` JSON API. Fixed zone-misattribution and gives
-  unit-level facts.
-- **Property Finder** — `propertyfinder.eg/en/new-projects`, paginated; each
-  project carries its developer + location inline (no per-unit data on the
-  listing, so PF contributes projects/developers/areas, not `units`).
+### The two live sources — now read, not crawled
+Both are still Nawy and Property Finder, but **we no longer fetch either one**.
+The R&D scraper project already crawls them on its own schedule and publishes
+them into `realestate.developers/projects/units` in `tai_ai_db`, so
+`collect/scraper_db.py` reads those tables (see §5). The portals' own payloads
+survive untouched in each row's `raw` column, which is what the mapping reads.
 
-**Both APIs are undocumented and could change** — the adapters fail safe (return
-nothing) if the shape changes. Shapes are captured as offline fixtures in
-`tests/fixtures/live/`.
+- **Nawy** — 1,934 projects, 416 developers, 24,550 units (10,542 primary; the
+  rest resale and filtered out). Gives unit-level facts.
+- **Property Finder** — 1,378 projects, 486 developers. No per-unit data, so it
+  contributes projects/developers/areas, not `units`.
+
+**The scraper's schema could change** — the mapping fails safe (skips the row)
+rather than crashing. Real rows are captured as offline fixtures in
+`tests/fixtures/scraper_db/`, so the tests never touch the network.
 
 ---
 
@@ -107,31 +103,26 @@ nothing) if the shape changes. Shapes are captured as offline fixtures in
 | **Notify** | teammate | Slack alerts (Block Kit) to R&D. Router/digest logic buildable; *delivery* blocked until a `SLACK_BOT_TOKEN` exists. |
 | **Feedback loop** | either | FastAPI Confirm/Reject endpoint + feedback handler (stubs). Coupled to the Slack alerts. |
 | **Dashboard UI** | full-stack interns | Mentor's call: the **full-stack interns build the React/Next.js charts** against our insights API (§6). We provide endpoints, not screens. (Metabase is NOT being used.) |
-| **Confidence scoring** | teammate | Define inputs/thresholds + score. Currently `confidence`=1.0 everywhere (Known Issue #2). |
-| **More adapters** | you | Nawy + Property Finder are live. `sodic.py`/`palm_hills.py` are stubs — but they're single developers Nawy already covers, so **low value** (mostly duplicate data). |
-| **Orchestration / monitoring / prod** | either | Move to Prefect flows, adapter-failure alerting, lead-time/ROI reporting, deploy + runbooks — all not started. |
+| **More sources** | scraper team | Nawy + Property Finder are live. A third source now means asking the scraper team to collect it, not writing an adapter here — which is the point of the move. |
+| **Deploy runbook** | either | Written deploy/rollback/restore procedure, and collection-failure alerting. CI, health checks and the migration chain are done; the procedure is not written down. |
+| **Lead-time / ROI reporting** | either | Not started. |
 
 ---
 
 ## 4. Known issues (found by running against live data)
 
-1. **Duplicates — solved for the relational catalogue, still open for flat
-   `launches`.** Relational tables upsert on `UNIQUE(external_ref)` (no same-source
-   dupes) and **cross-source dupes are now linked by `canonical_id`** via
-   `scripts/dedup.py` (§5b). The flat `launches` table still re-inserts on every
-   run — that's the teammate's launch-detection dedup, not built.
-2. **`confidence` is 1.0 on almost everything.** The model doesn't discriminate,
-   so it isn't yet a usable filter signal. Revisit with messier sources, or
-   redefine it to measure completeness (contract change).
-3. **Nawy's prices flicker.** A project's `minPrice` depends on live inventory,
-   so it changes between crawls even when nothing meaningful launched. Effect:
-   change detection fires every crawl → you'd pay for an LLM call hourly.
-   Fix: hash only the stable fields, not the whole payload.
-4. **Change detector still uses a local JSON file** (`.crawl_state.json`).
-   `db/repository.latest_hash_for()` exists to replace it with a DB lookup, but
-   isn't wired in yet. The file dies with the container and doesn't work across
-   multiple workers.
-5. **`PropertyType` enum vs reality.** Nawy uses 12 types; we now cover 11
+1. **A third of Nawy projects carry identity only.** The scraper captured
+   623 of its 1,934 projects as bare compound records — no price, no delivery
+   date, no payment terms (§5). Project-level price coverage is 68.8% for Nawy
+   against ~100% when we called `/v1/search/compounds` ourselves. It is a
+   coverage loss, not a correctness one: the figures that are there are the
+   portal's own. Fixing it means asking the scraper team to capture the
+   compound listing payload for those rows.
+2. **`is_launch` changed signal.** It used to come from Nawy's new-launches
+   page, which we no longer fetch and the scraper does not store. It now comes
+   from Nawy's own `is_launch_summary` flag: 49 projects where the page gave
+   24. Anything trending launch counts across that date needs to know.
+3. **`PropertyType` enum vs reality.** Nawy uses 12 types; we now cover 11
    (added studio/loft/cabin). "Administrative"/"Medical" map to `commercial`.
    Any new source vocabulary needs an enum decision.
 
@@ -143,15 +134,38 @@ Mentor's request: store **all** the developers' projects (not just new
 launches), and make the records **connected** (relational). Done — the whole
 Nawy catalogue is loaded into linked tables.
 
-**Nawy endpoints used** (undocumented, public — shapes captured as offline
-fixtures in `tests/fixtures/live/nawy_*.json`):
+**Where the data comes from — the scraper project's database, since 2026-09-10.**
+We used to call Nawy's endpoints ourselves. The scraper project already does,
+so `collect/scraper_db.py` reads its tables in `tai_ai_db` instead (point
+`SCRAPER_DB_URL` at it). Rows captured as offline fixtures in
+`tests/fixtures/scraper_db/`.
 
-| Endpoint | Count | Loads into |
+| Scraper table | Rows read | Loads into |
 |---|---|---|
-| `/v1/developers` | 394 | `developers` (no `total` field — paginate to empty) |
-| `/v1/areas` | 47 | `areas` |
-| `/v1/search/compounds` | 1,830 | `projects` (carries `developerId`, `areaId`) |
-| `/v1/search/properties` | per-compound | `units` |
+| `realestate.developers` | 902 (416 Nawy, 486 PF) | `developers` |
+| `realestate.projects` | 3,312 (1,934 Nawy, 1,378 PF) | `projects`, and `areas` derived from them |
+| `realestate.units` | 24,550 Nawy, of which 10,542 primary | `units` (resale filtered out) |
+
+**Its normalised columns are mostly empty and are not trusted.** On the projects
+table `max_price`, `delivery_date`, `amenities` and `payment_plans` are null on
+every row, and `starting_price` is filled for Property Finder only. The mapping
+therefore reads the untouched portal payload in each row's `raw` column, and
+uses columns only where they are genuinely populated (developers, units, names).
+
+**Nawy arrives in two payload shapes.** 1,311 rows were captured from a single
+listing inside the project (they carry a `compound` object naming their parent);
+623 are the compound record itself and carry no price, no delivery date and no
+payment terms. `source_id` is the compound id on both, so they are two
+descriptions of one project — but roughly a third of Nawy projects now reach the
+catalogue with identity only. Measured coverage after the switch:
+
+| Field | Nawy | Property Finder |
+|---|---|---|
+| name / source_id | 100% | 100% |
+| developer + area link | 99.7% | ~100% |
+| min_price | 68.8% | 93.3% |
+| delivery_date | 68.6% | 96.9% |
+| down_payment_pct | 48.7% | 95.2% |
 
 ### The relational model as built
 ```
@@ -166,32 +180,39 @@ sources ──┐  (every entity carries source_id → sources)
 ```
 - **Identity:** `id` is a UUID we generate; the origin id lives only in
   `external_ref` ("nawy:1198"); provenance is the `source_id` FK. (See §2.)
-- **Launches:** a project is flagged `is_launch=true` by cross-referencing
-  Nawy's new-launches feed (the proven `NawyAdapter` parser). 24 current.
-- **Availability is computed, not fetched:** Nawy has no availability endpoint,
-  so each snapshot is rolled up from a project's `units` (totals, price range,
-  price/m², delivery range) and stamped with `snapshot_at`.
+- **Launches:** a project is flagged `is_launch=true` from the source's own
+  marker — Nawy's `is_launch_summary` (49 projects), Property Finder's
+  `constructionPhase == not_started` (68). The old Nawy signal was its
+  new-launches page, which we no longer fetch and the scraper does not store.
+- **Availability is computed, not fetched:** no source publishes an
+  availability endpoint, so each snapshot is rolled up from a project's `units`
+  (totals, price range, price/m², delivery range) and stamped with
+  `snapshot_at`.
+- **A project's price comes from its own units** where they exist, and falls
+  back to the listing price otherwise. A listing-shaped Nawy row states one
+  asking price, not the project's cheapest, so the rollup wins.
 
 ### Load order (so FKs resolve)
 `developers → areas → projects → units → availability`. A **gap-fill** step
-creates minimal `developers`/`areas` rows for any id a compound references but
-the entity endpoints miss (e.g. leaf areas) — which is why all 1,830 projects
-linked cleanly.
+creates minimal `developers` rows for any id a project references but the
+scraper's developers table does not list, and `areas` are derived entirely from
+the projects — the scraper keeps no area table, but every Nawy payload carries
+Nawy's own area id, so the id space the crawler used is preserved.
 
 ### Decisions (settled)
 - **Scope of "past":** load **everything** — all 1,830 compounds (the whole
   market). ✅
-- **Enrich units:** **launches deep, market wide** — per-unit rows for the 24
-  live launches; headline facts (developer, area, price, types) for all 1,830.
-  Run `scripts/collect.py --source nawy` to load every project and its units (~1,800 API
-  calls, slow) when needed.
+- **Enrich units:** no longer a trade-off. The scraper holds every Nawy unit it
+  has seen, so one run loads all 10,542 primary units in seconds instead of
+  ~1,800 rate-limited API calls.
 - **Shared-contract change:** the flat `launches` model was kept intact
   (additive `project_id` link), so the teammate's dedup work isn't broken — all
   53 tests still pass.
 
 ### Run it
 ```bash
-python scripts/collect.py --source nawy --dry-run   # fetch, map, report; write nothing
+# Needs SCRAPER_DB_URL in .env; no network access to the portals is required.
+python scripts/collect.py --source nawy --dry-run   # read, map, report; write nothing
 python scripts/collect.py --source nawy         # full catalogue incl. per-unit rows
 python scripts/collect.py --source property_finder   # Property Finder (2nd source)
 python scripts/dedup.py                         # link cross-source duplicates (run AFTER backfills)
@@ -201,12 +222,13 @@ python scripts/dedup.py                         # link cross-source duplicates (
 
 ## 5a. Second source: Property Finder — ✅ BUILT
 
-`src/collect/property_finder.py`. Same pattern as Nawy:
-reads `__NEXT_DATA__` from `propertyfinder.eg/en/new-projects` (paginated, ~56
-pages, 1,341 projects), maps to our models, no LLM. Developers and areas are
-**derived from the projects** (PF has no standalone feeds); areas are grouped at
-district level. **No per-unit data** on the listing, so PF fills
-projects/developers/areas only. Rows land in the same tables with `source_id=2`.
+`src/collect/property_finder.py` holds the mapping; `collect/scraper_db.py`
+feeds it. Property Finder's `__NEXT_DATA__` payload is stored verbatim by the
+scraper, so the mapping is unchanged from when we crawled the page ourselves —
+1,378 projects, no LLM. Developers and areas are **derived from the projects**
+(PF has no standalone feeds); areas are grouped at district level. **No per-unit
+data**, so PF fills projects/developers/areas only. Rows land in the same tables
+with `source_id=2`.
 
 ## 5b. Cross-source dedup — ✅ BUILT
 
@@ -233,8 +255,8 @@ Full reference for them: `docs/DASHBOARD_API.md`.
 Run the API: `python -m uvicorn api.main:app --port 8000`
 (Swagger at `/docs`, spec at `/openapi.json`.)
 
-**8 live insight endpoints** (`src/api/routes/insights.py` &
-`monitoring.py`), all over the deduped catalogue:
+**Live insight endpoints** (`src/api/routes/insights.py` & `monitoring.py`),
+all over the deduped catalogue. The headline eight:
 
 | Endpoint | Answers |
 |---|---|
@@ -252,7 +274,9 @@ Run the API: `python -m uvicorn api.main:app --port 8000`
 - **CORS** enabled (browser apps can call it).
 - **Auth:** every data endpoint requires an `X-API-Key` header
   (`src/api/security.py`); key set via `API_KEY` env
-  (`config/settings.py`). `/health` is open. Empty `API_KEY` disables auth
+  (`config/settings.py`). `/health` and `/health/ready` are open — a probe that
+  needs a key reports an outage the first time a key rotates. Empty `API_KEY`
+  disables auth
   (local dev only). The key lives in the CRM **backend**, never in browser code.
 
 ---
@@ -263,34 +287,32 @@ Run the API: `python -m uvicorn api.main:app --port 8000`
 # 1. Start infra (Docker Desktop must be running first)
 docker compose up -d
 
-# 2. Python env
+# 2. Python env — no browser to install any more
 python -m venv .venv
 .venv\Scripts\Activate.ps1              # Windows PowerShell
 pip install -e ".[dev]"
-playwright install chromium
 
-# 3. Config — .env must exist (gitignored). Needs at least:
-#    OPENAI_API_KEY=<company key>
-#    EXTRACTION_MODEL=openai/gemma-4
-#    LLM_BASE_URL=https://vllm.addressinv.com/v1   (company gemma-4 endpoint)
+# 3. Config — .env must exist (gitignored). Copy .env.example and fill in:
+#    SCRAPER_DB_URL=<read-only DSN for the scraper project's tai_ai_db>
 #    API_KEY=<strong random>   (auth for the insights API; empty = auth off, dev only)
+#    LLM_BASE_URL + OPENAI_API_KEY   (the chatbot only; collection needs no LLM)
 
-# 4. Sanity check (offline, no API/network)
-pytest -q                                # expect 53 passed
+# 4. Sanity check — offline: no database, no network, no LLM
+pytest -q                                # expect 777 passed
 
-# 5a. Launch-detection pipeline → flat launches table
-del .crawl_state.json                    # force re-run (change detection is per-URL)
-python scripts\run_source.py --source nawy
+# 5a. Catalogue collection → developers/areas/projects/units/availability
+#     Reads the scraper project's database; needs SCRAPER_DB_URL, not the portals.
+python scripts\collect.py --source nawy --dry-run   # read + map + report, write nothing
+python scripts\collect.py --source nawy
+python scripts\collect.py --source property_finder
 
-# 5b. Relational backfill → developers/areas/projects/units/availability
-python scripts\collect.py --source nawy           # Nawy; ~4 min; re-runnable
-python scripts\collect.py --source property_finder   # Property Finder (2nd source)
-
-# 5c. Cross-source dedup (run AFTER both backfills)
+# 5b. Cross-source dedup (run AFTER both collections)
 python scripts\dedup.py
 
-# 5d. Serve the insights API (needs API_KEY in .env for auth)
+# 5c. Serve the insights API (needs API_KEY in .env for auth)
 python -m uvicorn api.main:app --port 8000   # docs at /docs
+#    /health       liveness
+#    /health/ready readiness — own DB gates it, scraper DB reported
 
 # 6. Inspect the data
 docker compose exec postgres psql -U launch_intel -d launch_intel
@@ -306,10 +328,14 @@ docker compose exec postgres psql -U launch_intel -d launch_intel
 
 ### Gotchas
 - **Docker Desktop stops on reboot** — restart it, then `docker compose up -d`.
-- **Change detection** skips unchanged pages; delete `.crawl_state.json` to force.
-- **`LLM_BASE_URL` must point at the company gemma-4 endpoint** and
-  `EXTRACTION_MODEL` must keep the `openai/` prefix (it selects the API dialect,
-  not the vendor). Without the base URL, requests go to OpenAI and fail.
+- **Collection is idempotent.** Every run upserts on `external_ref`, so
+  re-running is safe and a run that changes nothing is normal — the scraper's
+  catalogue refreshes in batches weeks apart.
+- **Always run `scripts/dedup.py` after collecting.** A source run repoints
+  projects at that source's own developer, which undoes the canonical mapping.
+  Collection without dedup leaves the API answering — with wrong numbers.
+- **`LLM_BASE_URL` must point at the company gemma-4 endpoint.** The chatbot is
+  the only thing that calls a model; collection needs none.
 - **Never put the real API key in `*.example` files** — those are committed.
   It goes only in `.env` (gitignored).
 
@@ -318,28 +344,29 @@ docker compose exec postgres psql -U launch_intel -d launch_intel
 ## 8. Repo map
 
 ```
-src/                import root (on PYTHONPATH; packages below are top-level: `from watch.fetcher import Fetcher`)
-  config/          settings.py (env-layered), sources.<env>.yaml (crawl registry — separate from the DB sources table)
-  chatbot_agent/   LangGraph SQL chatbot over the warehouse (graph, nodes/, tools/)
-  models/          shared contract: Launch, SourceConfig, RawPage, Candidate + relational: Developer, Area, Project, Unit, Availability
-  watch/           fetcher, change_detector, base adapter, adapters/ (nawy real; others stubs)
-  extract/         extractor (ScrapeGraphAI), prompts, normalize
-  collect/         nawy.py, property_finder.py — fetch + map source endpoints → models (no LLM), behind one SourceCollector protocol
-  dedup/           normalize.py, matcher.py (RapidFuzz), resolver.py — cross-source dedup (WORKS)
-  db/              engine, tables (flat + relational), repository (upserts + dedup writes), migrations/ (Alembic)
+src/                import root (on PYTHONPATH; packages below are top-level: `from collect.scraper_db import ScraperDb`)
+  config/          settings.py (env-layered)
+  models/          shared contract: Developer, Area, Project, Unit, Amenity, Availability + the PropertyType vocabulary
+  collect/         scraper_db.py — read the scraper project's tables → models (no LLM, no crawling), behind one SourceCollector protocol;
+                   property_finder.py holds PF's mapping; base/report/absence/snapshot/coerce/field_map are the shared machinery
+  dedup/           normalize.py, matcher.py (RapidFuzz), resolver.py — cross-source dedup
+  db/              engine, tables, repository (upserts + dedup writes), dedup_checks, migrations/ (Alembic)
   metrics/         quality.py — duplicate rate / coverage / completeness (lead_time.py still stub)
-  api/             main.py, security.py (API key), dependencies.py, schemas.py, routes/ (insights, monitoring, health; launches/feedback stubs)
-  pipeline/        flows.py (thin), tasks.py (the steps)
+  api/             main.py, security.py (API key), dependencies.py, schemas.py, routes/ (insights, monitoring, launches, projects, chat, health, console)
+  chatbot_agent/   LangGraph SQL chatbot over the catalogue (graph, nodes/, tools/), on a read-only role
+  pipeline/        flows.py (collect + dedup), deployments.py (the cron schedules)
   notify/ feedback/   ← stubs, TODO markers
-scripts/           run_source.py, collect.py (--source nawy|property_finder, --dry-run), dedup.py — all WORK; seed_sources.py stub
-tests/             mirrors src/; 53 tests; fixtures/live/ has real saved HTML + nawy_*.json + property finder samples
-docs/              this file + DASHBOARD_API.md (frontend handoff reference)
+scripts/           collect.py (--source nawy|property_finder, --dry-run, --limit), dedup.py, serve_flows.py,
+                   export_launches.py, setup_roles.sql; seed_sources.py stub
+evals/             chatbot question set, scored against the live catalogue
+tests/             mirrors src/; 777 tests, all offline — fixtures/scraper_db/ holds real rows from tai_ai_db
+docs/              this file + DASHBOARD_API.md / FRONTEND_INTEGRATION.md (frontend handoff), DATABASE_SCHEMA.md, INSIGHTS_EQUATIONS.md
 ```
 
-Migrations (Alembic, in order): `e2cf8c9`-era flat tables → `b7f1a2c3d4e5`
-(relational tables) → `c9d2e3f4a5b6` (UUID identity + external_ref) →
-`d0e1f2a3b4c5` (sources registry + source_id FKs) → `e1f2a3b4c5d6`
-(dedup `canonical_id`). **Head: `e1f2a3b4c5d6`.**
+Migrations (Alembic): 17 revisions, single head. `alembic heads` is asserted in
+CI — two heads is what merging two branches that each added a migration
+produces, and nothing fails until a deploy runs `alembic upgrade head`.
+**Head: `d2e3f4a5b6c7`** (drops the retired crawl tables).
 
 ---
 
@@ -359,11 +386,12 @@ Migrations (Alembic, in order): `e2cf8c9`-era flat tables → `b7f1a2c3d4e5`
   and runs it in a READ ONLY transaction with a statement timeout, but the
   least-privilege role is the defence that shouldn't be skipped.
   Still open: no eval set for SQL accuracy, and no UI beyond the CLI.
-- **Lead-time tracking (#21) + confidence scoring** — self-contained code tasks.
+- **Lead-time tracking (#21)** — self-contained code task.
 - **Notifications:** router/digest logic is buildable; Slack *delivery* needs a
   `SLACK_BOT_TOKEN`.
 - **Handed off:** the React dashboard (full-stack interns, against §6 API).
-- **Correctness:** price-flicker (Issue #3), change detection to DB (Issue #4).
+- **Deploy runbook:** the procedure, not the plumbing. CI, health checks and the
+  single-head migration chain are done.
 
 ### Blocked on external input (not code)
 Eval-set labelling, the 3 Validation Gates (need R&D humans), Slack token,
@@ -371,8 +399,52 @@ production deploy, ROI baseline.
 
 ---
 
-_Last updated: 2026-07-28. Done: relational catalogue (UUID identity, `sources`
-registry), **2 live sources** (Nawy + Property Finder, 3,171 projects →
-**2,520 deduped**), **cross-source dedup**, **8-endpoint insights API** with CORS
-+ **API-key auth**, frontend handoff doc. 53 tests passing. Migration head:
-`e1f2a3b4c5d6`. Uncommitted work from this session — commit before continuing._
+## 9. Retiring our own crawling (2026-09-10)
+
+The project used to crawl Nawy and Property Finder itself: `watch/` fetched
+pages and detected change, `extract/` had ScrapeGraphAI pull launches out of
+them, and the results landed in a flat `launches` table alongside `raw_content`
+and `fetch_log`.
+
+**All of it is gone.** Two things made it dead weight rather than a second
+opinion:
+
+1. **Nothing read `launches` back.** No API route, no metric, no export and no
+   chatbot tool queried it. `/launches` has always been built from the
+   relational catalogue, and `projects.is_launch` is the launch signal. It was a
+   write-only table with an LLM bill attached.
+2. **The scraper project already crawls both portals**, and now feeds the
+   catalogue directly (§5).
+
+What went with it: `src/watch/`, `src/extract/`, `src/pipeline/tasks.py`,
+`scripts/run_source.py`, the `config/sources*.yaml` crawl registry, the `Launch`
+/ `SourceConfig` / `RawPage` / `Candidate` / `SourceEvidence` contracts, the
+`launches` / `raw_content` / `fetch_log` tables (migration `d2e3f4a5b6c7`), and
+2.6 MB of saved HTML fixtures. The `PropertyType` vocabulary survived the
+`models/launch.py` split into `models/property_type.py` — the catalogue
+canonicalises through it on every write.
+
+Dependencies dropped: `scrapegraphai`, `playwright`, `openai` (direct),
+`httpx`, `tenacity`, `pyyaml`, `beautifulsoup4`. The worker image no longer
+installs Chromium, which was several hundred megabytes and minutes per build;
+it is now the API image with a different entrypoint.
+
+Three known issues disappeared with the code that caused them: the flat table's
+duplicate re-inserts, `confidence` stuck at 1.0, and the change detector's
+`.crawl_state.json` state file that died with the container.
+
+**Consequences to be aware of:**
+- We can no longer extract a launch from an arbitrary page. Adding a third
+  source is now a request to the scraper team, not an adapter written here.
+- Our data freshness is their schedule. Every collection run logs how old their
+  copy is and warns past 30 days; `/health/ready` reports it too.
+
+---
+
+_Last updated: 2026-09-10. This session: **collection moved off our own crawlers
+onto the R&D scraper project's database** (§5), **the crawling path retired
+entirely** (§9), collection cadence matched to how often that database actually
+changes (daily, §5), upstream-staleness logging, `/health/ready`, a
+single-head migration check in CI, and a first `.env` on this host. 777 tests
+pass, fully offline — no database, no network, no LLM. Migration head:
+`d2e3f4a5b6c7`. Uncommitted work from this session — commit before continuing._

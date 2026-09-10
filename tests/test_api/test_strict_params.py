@@ -36,10 +36,13 @@ def _api_routes(router) -> list[APIRoute]:
 
 
 #: Routes that deliberately carry neither the API key nor the parameter guard.
-#: /health is a liveness probe and /console is a static page. Listed by hand
-#: rather than derived from the dependencies, so a data route that forgets the
-#: guard fails the matrix below instead of quietly excusing itself from it.
-OPEN_ROUTES = frozenset({"/health", "/console"})
+#: /health and /health/ready are probes — one for liveness, one for readiness —
+#: and /console is a static page. A probe that needs a key reports an outage the
+#: first time a key rotates, and probes get called with cache-busting junk on
+#: the query string. Listed by hand rather than derived from the dependencies,
+#: so a data route that forgets the guard fails the matrix below instead of
+#: quietly excusing itself from it.
+OPEN_ROUTES = frozenset({"/health", "/health/ready", "/console"})
 
 
 def _guarded_routes() -> list[APIRoute]:
@@ -146,6 +149,9 @@ def test_every_open_route_really_is_open():
     """
     open_routes = {route.path for route in _api_routes(app)} & OPEN_ROUTES
     for path in open_routes:
-        assert TestClient(app).get(path).status_code == 200, (
+        # Open means "answers without a key", not "answers 200". A readiness
+        # probe reporting 503 because the database is down is doing its job;
+        # only an auth refusal contradicts the claim being tested.
+        assert TestClient(app).get(path).status_code not in (401, 403), (
             f"{path} is listed as open but does not answer without a key"
         )

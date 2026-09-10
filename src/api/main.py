@@ -80,7 +80,8 @@ def unsupported_parameter(request: Request, exc: UnsupportedParameter) -> JSONRe
     )
 
 
-# /health stays open (liveness/monitoring), and takes no parameters to police.
+# /health and /health/ready stay open: a probe that needs a key reports an
+# outage the first time a key rotates. Neither takes a parameter to police.
 # Everything that returns data is gated behind the API key and rejects query
 # parameters it does not declare.
 _guards = [Depends(require_api_key), Depends(reject_unknown_params)]

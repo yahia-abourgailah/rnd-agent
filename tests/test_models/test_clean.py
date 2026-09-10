@@ -5,7 +5,11 @@ import pytest
 
 from models import Area, Developer, Project
 from models.clean import clean_text, delivery_year
-from models.launch import PropertyType, canonical_property_type, normalize_property_types
+from models.property_type import (
+    PropertyType,
+    canonical_property_type,
+    normalize_property_types,
+)
 
 
 @pytest.mark.parametrize(

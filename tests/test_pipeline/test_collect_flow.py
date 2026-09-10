@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from collect.absence import Coverage
 from collect.base import CollectionResult
 from collect.report import StopReason
 from models import Project
@@ -14,7 +15,6 @@ from pipeline.flows import collect_source
 class StubCollector:
     name = "stub"
     min_projects = 5
-    rate_limit_seconds = 7
 
     def __init__(self, project_count, **kwargs):
         self.project_count = project_count
@@ -55,6 +55,18 @@ def writes(monkeypatch):
     monkeypatch.setattr(
         "pipeline.flows.repo.listed_project_source_ids", lambda source: set()
     )
+    # The absence sweep's reads. Stubbed for the same reason: this file is
+    # about what the flow decides, and a test that only passes where someone
+    # has a populated Postgres is a test CI cannot run.
+    monkeypatch.setattr("pipeline.flows.repo.catalog_now", lambda: datetime.now(UTC))
+    monkeypatch.setattr(
+        "pipeline.flows.repo.coverage_for",
+        lambda table, source, run_started_at: Coverage(existing=10, touched=10),
+    )
+    monkeypatch.setattr(
+        "pipeline.flows.repo.retire_absent",
+        lambda table, source, run_started_at: 0,
+    )
     return recorded
 
 
@@ -90,7 +102,6 @@ def register(monkeypatch):
 
         factory.name = collector_class.name
         factory.min_projects = collector_class.min_projects
-        factory.rate_limit_seconds = collector_class.rate_limit_seconds
         monkeypatch.setattr("pipeline.flows.get_collector_class", lambda name: factory)
         return built
 
@@ -142,15 +153,14 @@ async def test_a_fetch_error_is_reported_not_raised(register, writes):
     assert writes == []
 
 
-async def test_the_collector_sets_the_crawl_rate(register, writes):
-    """Nawy is crawled at 3s between requests and Property Finder at 2s. A flow
-    that built a default Fetcher would silently crawl a competitor's site 50%
-    faster than before."""
+async def test_the_limit_reaches_the_collector(register, writes):
+    """--limit is the smoke test everyone runs first. A flow that dropped it
+    would quietly collect the whole catalogue instead."""
     built = register(10)
 
-    await collect_source("stub")
+    await collect_source("stub", limit=5)
 
-    assert built["kwargs"]["fetcher"].rate_limit_seconds == 7
+    assert built["kwargs"] == {"limit": 5}
 
 
 async def test_a_full_run_closes_out_projects_the_source_dropped(register, snapshots):

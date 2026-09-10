@@ -1,0 +1,984 @@
+[
+  {
+    "source_id": "126054",
+    "project_source_id": "1198",
+    "property_type": "Twinhouse",
+    "bedrooms": 4,
+    "bathrooms_from": 4,
+    "area_from": "0.00",
+    "starting_price": "0.00",
+    "currency": null,
+    "delivery_date": "2031-06-06",
+    "finishing": "finished",
+    "resale": false,
+    "raw": {
+      "id": 126054,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Twinhouse 4 Bedrooms for sale in Southmed by Talaat Moustafa Group (TMG) Holding",
+      "slug": "126054-twinhouse-4-bedrooms-for-sale-in-southmed-by-talaat-moustafa-group-tmg-holding",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Talaat%20Moustafa%20Group%20TMG%20Holding/southmed/Screenshot%202026-06-07%20133609/Screenshot%202026-06-07%20133609.png",
+      "resale": false,
+      "company": null,
+      "compound": {
+        "id": 1198,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0
+      },
+      "currency": null,
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 0,
+      "min_price": 0,
+      "sponsored": 0,
+      "recommended": null,
+      "min_ready_by": "2031-06-06",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 0,
+      "min_unit_area": 0,
+      "property_type": {
+        "id": 6,
+        "name": "Twinhouse",
+        "manual_ranking": 9
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "compound_ranking": null,
+      "min_down_payment": 0,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": true,
+      "completeness_score": 1,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": 4,
+      "max_installment_years": 0,
+      "recommended_financing": null
+    }
+  },
+  {
+    "source_id": "126114",
+    "project_source_id": "1198",
+    "property_type": "Villa",
+    "bedrooms": 6,
+    "bathrooms_from": 7,
+    "area_from": "0.00",
+    "starting_price": "0.00",
+    "currency": null,
+    "delivery_date": "2031-06-06",
+    "finishing": "finished",
+    "resale": false,
+    "raw": {
+      "id": 126114,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Villa 6 Bedrooms for sale in Southmed by Talaat Moustafa Group (TMG) Holding",
+      "slug": "126114-villa-6-bedrooms-for-sale-in-southmed-by-talaat-moustafa-group-tmg-holding",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Talaat%20Moustafa%20Group%20TMG%20Holding/southmed/Screenshot%202026-06-07%20173922/Screenshot%202026-06-07%20173922.png",
+      "resale": false,
+      "company": null,
+      "compound": {
+        "id": 1198,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0
+      },
+      "currency": null,
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 0,
+      "min_price": 0,
+      "sponsored": 0,
+      "recommended": null,
+      "min_ready_by": "2031-06-06",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 0,
+      "min_unit_area": 0,
+      "property_type": {
+        "id": 1,
+        "name": "Villa",
+        "manual_ranking": 4
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "compound_ranking": null,
+      "min_down_payment": 0,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": true,
+      "completeness_score": 1,
+      "number_of_bedrooms": 6,
+      "number_of_bathrooms": 7,
+      "max_installment_years": 0,
+      "recommended_financing": null
+    }
+  },
+  {
+    "source_id": "126120",
+    "project_source_id": "1198",
+    "property_type": "Villa",
+    "bedrooms": 4,
+    "bathrooms_from": 5,
+    "area_from": "0.00",
+    "starting_price": "0.00",
+    "currency": null,
+    "delivery_date": "2031-06-06",
+    "finishing": "finished",
+    "resale": false,
+    "raw": {
+      "id": 126120,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Villa 4 Bedrooms for sale in Southmed by Talaat Moustafa Group (TMG) Holding",
+      "slug": "126120-villa-4-bedrooms-for-sale-in-southmed-by-talaat-moustafa-group-tmg-holding",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Talaat%20Moustafa%20Group%20TMG%20Holding/southmed/Screenshot%202026-06-07%20180235/Screenshot%202026-06-07%20180235.png",
+      "resale": false,
+      "company": null,
+      "compound": {
+        "id": 1198,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0
+      },
+      "currency": null,
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 0,
+      "min_price": 0,
+      "sponsored": 0,
+      "recommended": null,
+      "min_ready_by": "2031-06-06",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 0,
+      "min_unit_area": 0,
+      "property_type": {
+        "id": 1,
+        "name": "Villa",
+        "manual_ranking": 4
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "compound_ranking": null,
+      "min_down_payment": 0,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": true,
+      "completeness_score": 1,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": 5,
+      "max_installment_years": 0,
+      "recommended_financing": null
+    }
+  },
+  {
+    "source_id": "126070",
+    "project_source_id": "1198",
+    "property_type": "Apartment",
+    "bedrooms": 4,
+    "bathrooms_from": 3,
+    "area_from": "0.00",
+    "starting_price": "0.00",
+    "currency": null,
+    "delivery_date": "2031-06-06",
+    "finishing": "finished",
+    "resale": false,
+    "raw": {
+      "id": 126070,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Apartment 4 Bedrooms for sale in Southmed by Talaat Moustafa Group (TMG) Holding",
+      "slug": "126070-apartment-4-bedrooms-for-sale-in-southmed-by-talaat-moustafa-group-tmg-holding",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Talaat%20Moustafa%20Group%20TMG%20Holding/southmed/Screenshot%202026-06-07%20144900/Screenshot%202026-06-07%20144900.png",
+      "resale": false,
+      "company": null,
+      "compound": {
+        "id": 1198,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0
+      },
+      "currency": null,
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 0,
+      "min_price": 0,
+      "sponsored": 0,
+      "recommended": null,
+      "min_ready_by": "2031-06-06",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 0,
+      "min_unit_area": 0,
+      "property_type": {
+        "id": 21,
+        "name": "Apartment",
+        "manual_ranking": 1
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "compound_ranking": null,
+      "min_down_payment": 0,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": true,
+      "completeness_score": 1,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": 3,
+      "max_installment_years": 0,
+      "recommended_financing": null
+    }
+  },
+  {
+    "source_id": "100370",
+    "project_source_id": "1198",
+    "property_type": "Villa",
+    "bedrooms": 4,
+    "bathrooms_from": 4,
+    "area_from": "329.00",
+    "starting_price": "25000000.00",
+    "currency": "EGP",
+    "delivery_date": "2028-12-30",
+    "finishing": "finished",
+    "resale": true,
+    "raw": {
+      "id": 100370,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Villa for resale in Southmed with 4 bedrooms in Al Dabaa by Talaat Moustafa Group (TMG) Holding",
+      "slug": "100370-villa-for-sale-in-southmed-with-4-bedrooms-in-al-dabaa-by-talaat-moustafa-group-(tmg)-holding",
+      "tags": [
+        "Resale"
+      ],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/unlockedProperties/100370/eccc869e-ddea-44f8-9ad0-bead2c848535/Screenshot_2025-10-05_154825.png",
+      "badges": null,
+      "offers": [],
+      "resale": true,
+      "company": null,
+      "is_cash": 0,
+      "compound": {
+        "id": 1198,
+        "lat": 30.9599604,
+        "long": 28.52986817,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0,
+        "nawy_organization_id": 1
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 25000000,
+      "min_price": 25000000,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2028-12-30",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 329,
+      "min_unit_area": 329,
+      "property_type": {
+        "id": 1,
+        "name": "Villa",
+        "manual_ranking": 4
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "فيلا 4 غرف نوم تقع فى ساوث ميد مجموعة طلعت مصطفى القابضة. على 329 متر مربع بها 4 حمامات.",
+        "en": "A 4 bedrooms Villa in Southmed by Talaat Moustafa Group (TMG) Holding. The Villa size is 329 m2 with 4 bathrooms."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"اقساط متساوي\", \"en\": \"Equal\"}",
+      "min_down_payment": 20266675,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 0,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 4,
+      "number_of_bathrooms": 4,
+      "max_installment_years": 6,
+      "recommended_financing": null,
+      "max_installment_years_months": 2
+    }
+  },
+  {
+    "source_id": "100730",
+    "project_source_id": "1198",
+    "property_type": "Chalet",
+    "bedrooms": 1,
+    "bathrooms_from": 1,
+    "area_from": "67.00",
+    "starting_price": "8566230.00",
+    "currency": "EGP",
+    "delivery_date": "2030-12-30",
+    "finishing": "finished",
+    "resale": true,
+    "raw": {
+      "id": 100730,
+      "area": {
+        "id": 34,
+        "name": "Al Dabaa"
+      },
+      "name": "Chalet for resale in Southmed with 1 bedrooms in Al Dabaa by Talaat Moustafa Group (TMG) Holding",
+      "slug": "100730-chalet-for-sale-in-southmed-with-1-bedrooms-in-al-dabaa-by-talaat-moustafa-group-tmg-holding",
+      "tags": [
+        "Resale"
+      ],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/unlockedProperties/100730/b7f9fa2f-e21f-4cff-8d8b-a3494014c8cd/Southmed_chalet_3_.jpg",
+      "badges": null,
+      "offers": [],
+      "resale": true,
+      "company": null,
+      "is_cash": 0,
+      "compound": {
+        "id": 1198,
+        "lat": 30.9599604,
+        "long": 28.52986817,
+        "name": "Southmed",
+        "slug": "1198-southmed",
+        "sponsored": 0,
+        "nawy_organization_id": 1
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 69,
+        "name": "Talaat Moustafa Group (TMG) Holding",
+        "slug": "69-talaat-moustafa-group-tmg-holding",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/69/Frame_427321290.jpg"
+      },
+      "financing": false,
+      "finishing": "finished",
+      "max_price": 8566230,
+      "min_price": 8566230,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2030-12-30",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 67,
+      "min_unit_area": 67,
+      "property_type": {
+        "id": 5,
+        "name": "Chalet",
+        "manual_ranking": 2
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "شاليه غرفة نوم تقع فى ساوث ميد مجموعة طلعت مصطفى القابضة. على 67 متر مربع بها حمام.",
+        "en": "A 1 bedroom Chalet in Southmed by Talaat Moustafa Group (TMG) Holding. The Chalet size is 67 m2 with 1 bathroom."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"اقساط متساوي\", \"en\": \"Equal\"}",
+      "min_down_payment": 914999,
+      "min_installments": 0,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 0,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 1,
+      "number_of_bathrooms": 1,
+      "max_installment_years": 10,
+      "recommended_financing": null,
+      "max_installment_years_months": 11
+    }
+  },
+  {
+    "source_id": "77249",
+    "project_source_id": "1005",
+    "property_type": "Apartment",
+    "bedrooms": 1,
+    "bathrooms_from": 2,
+    "area_from": "58.00",
+    "starting_price": "3700000.00",
+    "currency": "EGP",
+    "delivery_date": "2029-04-30",
+    "finishing": "semi_finished",
+    "resale": false,
+    "raw": {
+      "id": 77249,
+      "area": {
+        "id": 2,
+        "name": "New Cairo"
+      },
+      "name": "Apartment for sale in Dijar with 1 bedroom by Reedy Group",
+      "slug": "77249-apartment-for-sale-in-dijar-with-1-bedroom-in-new-cairo-by-reedy-group",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/property_image/image/386458/dijar__8_.jpg",
+      "badges": null,
+      "offers": [
+        {
+          "id": 50127,
+          "name": null,
+          "price": 3700000,
+          "years": 8,
+          "months": 0,
+          "is_cash": false,
+          "month_3": {
+            "value": 185000,
+            "percent": 5.0
+          },
+          "month_6": {
+            "value": null,
+            "percent": null
+          },
+          "parking": null,
+          "clubhouse": null,
+          "is_nawy_now": false,
+          "maintenance": {
+            "value": 370000,
+            "percent": 10.0
+          },
+          "down_payment": {
+            "value": 185000,
+            "percent": 5.0
+          },
+          "cash_discount": {
+            "value": 370000,
+            "percent": 10.0
+          },
+          "years_remaining": 8,
+          "delivery_payment": {
+            "value": 185000,
+            "percent": 5.0
+          },
+          "installment_type": {
+            "id": 3,
+            "name": "Equal",
+            "created_at": "2025-08-14T03:32:39.404Z",
+            "updated_at": "2025-08-14T03:32:39.404Z"
+          },
+          "equal_installments": {
+            "value": 32760,
+            "percent": 0.885417
+          }
+        }
+      ],
+      "resale": false,
+      "company": null,
+      "is_cash": 1,
+      "compound": {
+        "id": 1005,
+        "lat": 30.06097153,
+        "long": 31.6158909,
+        "name": "Dijar",
+        "slug": "1005-dijar",
+        "sponsored": 0,
+        "nawy_organization_id": null
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 104,
+        "name": "Reedy Group",
+        "slug": "104-reedy-group",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/104/reedy_group_logo.jpeg"
+      },
+      "financing": false,
+      "finishing": "semi_finished",
+      "max_price": 3700000,
+      "min_price": 3700000,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2029-04-30",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 83,
+      "min_unit_area": 58,
+      "property_type": {
+        "id": 21,
+        "name": "Apartment",
+        "manual_ranking": 1
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "شقة غرفة نوم تقع فى ديجار ريدي جروب للتطوير العقاري. على 58 متر مربع بها حمامين.",
+        "en": "A 1 bedroom Apartment in Dijar by Reedy Group. The Apartment size is 58 m2 with 2 bathrooms."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"كاش\", \"en\": \"Cash\"}",
+      "min_down_payment": 185000,
+      "min_installments": 26208,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 0,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 1,
+      "number_of_bathrooms": 2,
+      "max_installment_years": 10,
+      "recommended_financing": null,
+      "max_installment_years_months": 0
+    }
+  },
+  {
+    "source_id": "120188",
+    "project_source_id": "1005",
+    "property_type": "Apartment",
+    "bedrooms": 2,
+    "bathrooms_from": 2,
+    "area_from": "95.00",
+    "starting_price": "6600000.00",
+    "currency": "EGP",
+    "delivery_date": "2029-04-29",
+    "finishing": "semi_finished",
+    "resale": false,
+    "raw": {
+      "id": 120188,
+      "area": {
+        "id": 2,
+        "name": "New Cairo"
+      },
+      "name": "Apartment Typical Apartment 2 Bedrooms for sale in Dijar by Reedy Group",
+      "slug": "120188-apartment-typical-apartment-2-bedrooms-for-sale-in-dijar-by-reedy-group",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Reedy%20Group/dijar/1/1.png",
+      "badges": null,
+      "offers": [
+        {
+          "id": 50127,
+          "name": null,
+          "price": 6600000,
+          "years": 8,
+          "months": 0,
+          "is_cash": false,
+          "month_3": {
+            "value": 330000,
+            "percent": 5.0
+          },
+          "month_6": {
+            "value": null,
+            "percent": null
+          },
+          "parking": null,
+          "clubhouse": null,
+          "is_nawy_now": false,
+          "maintenance": {
+            "value": 660000,
+            "percent": 10.0
+          },
+          "down_payment": {
+            "value": 330000,
+            "percent": 5.0
+          },
+          "cash_discount": {
+            "value": 660000,
+            "percent": 10.0
+          },
+          "years_remaining": 8,
+          "delivery_payment": {
+            "value": 330000,
+            "percent": 5.0
+          },
+          "installment_type": {
+            "id": 3,
+            "name": "Equal",
+            "created_at": "2025-08-14T03:32:39.404Z",
+            "updated_at": "2025-08-14T03:32:39.404Z"
+          },
+          "equal_installments": {
+            "value": 58438,
+            "percent": 0.885417
+          }
+        }
+      ],
+      "resale": false,
+      "company": null,
+      "is_cash": 0,
+      "compound": {
+        "id": 1005,
+        "lat": 30.06097153,
+        "long": 31.6158909,
+        "name": "Dijar",
+        "slug": "1005-dijar",
+        "sponsored": 0,
+        "nawy_organization_id": null
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 104,
+        "name": "Reedy Group",
+        "slug": "104-reedy-group",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/104/reedy_group_logo.jpeg"
+      },
+      "financing": false,
+      "finishing": "semi_finished",
+      "max_price": 6600000,
+      "min_price": 6600000,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2029-04-29",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 138,
+      "min_unit_area": 95,
+      "property_type": {
+        "id": 21,
+        "name": "Apartment",
+        "manual_ranking": 1
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "شقة غرفتين تقع فى ديجار ريدي جروب للتطوير العقاري. على 95 متر مربع بها حمامين.",
+        "en": "A 2 bedrooms Apartment in Dijar by Reedy Group. The Apartment size is 95 m2 with 2 bathrooms."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"اقساط متساوي\", \"en\": \"Equal\"}",
+      "min_down_payment": 330000,
+      "min_installments": 46749,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 1,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 2,
+      "number_of_bathrooms": 2,
+      "max_installment_years": 10,
+      "recommended_financing": null,
+      "max_installment_years_months": 0
+    }
+  },
+  {
+    "source_id": "120193",
+    "project_source_id": "1005",
+    "property_type": "Apartment",
+    "bedrooms": 3,
+    "bathrooms_from": 3,
+    "area_from": "130.00",
+    "starting_price": "8900000.00",
+    "currency": "EGP",
+    "delivery_date": "2029-04-29",
+    "finishing": "semi_finished",
+    "resale": false,
+    "raw": {
+      "id": 120193,
+      "area": {
+        "id": 2,
+        "name": "New Cairo"
+      },
+      "name": "Apartment Typical Apartment 3 Bedrooms for sale in Dijar by Reedy Group",
+      "slug": "120193-apartment-typical-apartment-3-bedrooms-for-sale-in-dijar-by-reedy-group",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Reedy%20Group/dijar/apt%202/apt%202.png",
+      "badges": null,
+      "offers": [
+        {
+          "id": 50127,
+          "name": null,
+          "price": 8900000,
+          "years": 8,
+          "months": 0,
+          "is_cash": false,
+          "month_3": {
+            "value": 445000,
+            "percent": 5.0
+          },
+          "month_6": {
+            "value": null,
+            "percent": null
+          },
+          "parking": null,
+          "clubhouse": null,
+          "is_nawy_now": false,
+          "maintenance": {
+            "value": 890000,
+            "percent": 10.0
+          },
+          "down_payment": {
+            "value": 445000,
+            "percent": 5.0
+          },
+          "cash_discount": {
+            "value": 890000,
+            "percent": 10.0
+          },
+          "years_remaining": 8,
+          "delivery_payment": {
+            "value": 445000,
+            "percent": 5.0
+          },
+          "installment_type": {
+            "id": 3,
+            "name": "Equal",
+            "created_at": "2025-08-14T03:32:39.404Z",
+            "updated_at": "2025-08-14T03:32:39.404Z"
+          },
+          "equal_installments": {
+            "value": 78802,
+            "percent": 0.885417
+          }
+        }
+      ],
+      "resale": false,
+      "company": null,
+      "is_cash": 0,
+      "compound": {
+        "id": 1005,
+        "lat": 30.06097153,
+        "long": 31.6158909,
+        "name": "Dijar",
+        "slug": "1005-dijar",
+        "sponsored": 0,
+        "nawy_organization_id": null
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 104,
+        "name": "Reedy Group",
+        "slug": "104-reedy-group",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/104/reedy_group_logo.jpeg"
+      },
+      "financing": false,
+      "finishing": "semi_finished",
+      "max_price": 8900000,
+      "min_price": 8900000,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2029-04-29",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 175,
+      "min_unit_area": 130,
+      "property_type": {
+        "id": 21,
+        "name": "Apartment",
+        "manual_ranking": 1
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "شقة 3 غرف نوم تقع فى ديجار ريدي جروب للتطوير العقاري. على 130 متر مربع بها 3 حمامات.",
+        "en": "A 3 bedrooms Apartment in Dijar by Reedy Group. The Apartment size is 130 m2 with 3 bathrooms."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"اقساط متساوي\", \"en\": \"Equal\"}",
+      "min_down_payment": 445000,
+      "min_installments": 63041,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 1,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 3,
+      "number_of_bathrooms": 3,
+      "max_installment_years": 10,
+      "recommended_financing": null,
+      "max_installment_years_months": 0
+    }
+  },
+  {
+    "source_id": "120196",
+    "project_source_id": "1005",
+    "property_type": "Townhouse",
+    "bedrooms": 3,
+    "bathrooms_from": 4,
+    "area_from": "172.00",
+    "starting_price": "16000000.00",
+    "currency": "EGP",
+    "delivery_date": "2029-04-29",
+    "finishing": "semi_finished",
+    "resale": false,
+    "raw": {
+      "id": 120196,
+      "area": {
+        "id": 2,
+        "name": "New Cairo"
+      },
+      "name": "Townhouse Middle Townhouse 3 Bedrooms for sale in Dijar by Reedy Group",
+      "slug": "120196-townhouse-middle-townhouse-3-bedrooms-for-sale-in-dijar-by-reedy-group",
+      "tags": [],
+      "type": "",
+      "image": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/inventory/brochure_images/Reedy%20Group/dijar/1/1.png",
+      "badges": null,
+      "offers": [
+        {
+          "id": 50127,
+          "name": null,
+          "price": 16000000,
+          "years": 8,
+          "months": 0,
+          "is_cash": false,
+          "month_3": {
+            "value": 800000,
+            "percent": 5.0
+          },
+          "month_6": {
+            "value": null,
+            "percent": null
+          },
+          "parking": null,
+          "clubhouse": null,
+          "is_nawy_now": false,
+          "maintenance": {
+            "value": 1600000,
+            "percent": 10.0
+          },
+          "down_payment": {
+            "value": 800000,
+            "percent": 5.0
+          },
+          "cash_discount": {
+            "value": 1600000,
+            "percent": 10.0
+          },
+          "years_remaining": 8,
+          "delivery_payment": {
+            "value": 800000,
+            "percent": 5.0
+          },
+          "installment_type": {
+            "id": 3,
+            "name": "Equal",
+            "created_at": "2025-08-14T03:32:39.404Z",
+            "updated_at": "2025-08-14T03:32:39.404Z"
+          },
+          "equal_installments": {
+            "value": 141667,
+            "percent": 0.885417
+          }
+        }
+      ],
+      "resale": false,
+      "company": null,
+      "is_cash": 0,
+      "compound": {
+        "id": 1005,
+        "lat": 30.06097153,
+        "long": 31.6158909,
+        "name": "Dijar",
+        "slug": "1005-dijar",
+        "sponsored": 0,
+        "nawy_organization_id": null
+      },
+      "currency": "EGP",
+      "favorite": false,
+      "developer": {
+        "id": 104,
+        "name": "Reedy Group",
+        "slug": "104-reedy-group",
+        "logo_path": "https://s3.eu-central-1.amazonaws.com/prod.images.cooingestate.com/admin/developer/logo_image/104/reedy_group_logo.jpeg"
+      },
+      "financing": false,
+      "finishing": "semi_finished",
+      "max_price": 16000000,
+      "min_price": 16000000,
+      "sponsored": 0,
+      "has_offers": false,
+      "offer_title": null,
+      "recommended": null,
+      "min_ready_by": "2029-04-29",
+      "new_property": false,
+      "ranking_type": null,
+      "financing_new": false,
+      "max_unit_area": 172,
+      "min_unit_area": 172,
+      "property_type": {
+        "id": 7,
+        "name": "Townhouse",
+        "manual_ranking": 3
+      },
+      "manual_ranking": null,
+      "in_quick_search": 0,
+      "search_subtitle": {
+        "ar": "تاون هاوس 3 غرف نوم تقع فى ديجار ريدي جروب للتطوير العقاري. على 172 متر مربع بها 4 حمامات.",
+        "en": "A 3 bedrooms Townhouse in Dijar by Reedy Group. The Townhouse size is 172 m2 with 4 bathrooms."
+      },
+      "compound_ranking": null,
+      "installment_type": "{\"ar\": \"اقساط متساوي\", \"en\": \"Equal\"}",
+      "min_down_payment": 800000,
+      "min_installments": 113333,
+      "property_ranking": null,
+      "is_launch_summary": false,
+      "completeness_score": 1,
+      "limited_time_offer": false,
+      "number_of_bedrooms": 3,
+      "number_of_bathrooms": 4,
+      "max_installment_years": 10,
+      "recommended_financing": null,
+      "max_installment_years_months": 0
+    }
+  }
+]

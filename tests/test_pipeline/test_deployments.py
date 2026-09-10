@@ -32,20 +32,22 @@ def test_dedup_is_scheduled_too():
 
 def test_dedup_runs_after_any_daily_source():
     """So the day's new rows are linked the same day rather than waiting for the
-    next run. Vacuous until a daily source is registered — it guards Aqarmap,
-    which is scheduled daily because it is fetched page by page."""
+    next run."""
     dedup_hour = _hour(DEDUP_DEPLOYMENT["cron"])
     daily = {name: cron for name, cron in SCHEDULES.items() if _is_daily(cron)}
 
+    assert daily, "every source is daily; this must not become vacuous"
     for name, cron in daily.items():
         assert _hour(cron) < dedup_hour, name
 
 
-def test_api_sources_poll_more_often_than_once_a_day():
-    """An API scan is cheap enough to run repeatedly; the cadence should reflect
-    that rather than defaulting everything to daily."""
-    assert not _is_daily(SCHEDULES["nawy"])
-    assert not _is_daily(SCHEDULES["property_finder"])
+def test_no_source_is_collected_more_than_once_a_day():
+    """Both sources are read from the scraper's database, which is refreshed in
+    occasional batches rather than continuously. Polling faster than it changes
+    buys no freshness and writes a duplicate availability snapshot per project
+    per run — noise in the one table whose history cannot be rebuilt."""
+    for name, cron in SCHEDULES.items():
+        assert _is_daily(cron), name
 
 
 def _hour(cron: str) -> int:

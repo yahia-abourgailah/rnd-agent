@@ -1,7 +1,10 @@
-"""Aggressive name normalisation for MATCHING (distinct from extract/normalize.py,
-which does light display cleanup). Here we strip everything that varies between
-sources — legal suffixes, parentheticals, punctuation, case — so "SODIC",
-"Sodic" and "SODIC Developments" all collapse to the same match key."""
+"""Aggressive name normalisation for MATCHING.
+
+Distinct from models/clean.py, which does light cleanup on the way in and
+leaves the name readable. Here we strip everything that varies between sources
+— legal suffixes, parentheticals, punctuation, case — so "SODIC", "Sodic" and
+"SODIC Developments" all collapse to the same match key. The result is a key,
+never something to display."""
 
 import re
 

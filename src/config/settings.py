@@ -2,7 +2,7 @@ import os
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -45,30 +45,44 @@ class Settings(BaseSettings):
     # backstop; this is the primary defence.
     database_readonly_url: str = ""
 
+    # --- Scraper database (the R&D scraper project's tai_ai_db) ---
+    # Where the catalogue is collected FROM. The scraper project crawls Nawy
+    # and Property Finder on its own schedule and publishes them in
+    # `realestate.*`; collect/scraper_db.py reads those tables instead of
+    # fetching the portals a second time. Read-only credentials are enough and
+    # are what this should hold.
+    scraper_db_url: str = ""
+
     # --- Redis / Celery (TODO(phase-later)) ---
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
 
-    # --- LLM extraction (ScrapeGraphAI) ---
-    openai_api_key: str = ""
-    # ScrapeGraphAI expects a provider-prefixed model id, e.g. "openai/gpt-4o-mini"
-    # or "ollama/llama3" for a local model. Keep the "openai/" prefix for any
-    # OpenAI-COMPATIBLE endpoint (vLLM, LiteLLM, an internal gateway) — the
-    # prefix selects the API dialect, not the vendor.
-    extraction_model: str = "openai/gpt-4o-mini"
-    # Point at a self-hosted / company gateway that speaks the OpenAI API.
-    # Empty means "use the real OpenAI endpoint".
-    llm_base_url: str = ""
-    # Context window for the model. Only needed for models ScrapeGraphAI does
-    # not know (it defaults to 8192 and logs a warning otherwise).
-    llm_model_tokens: int | None = None
+    # --- LLM (the chatbot agent is the only thing that calls one) ---
+    #
+    # Each of these accepts the VLLM_* spelling the platform team hands out
+    # alongside our own. One field, several names: two fields holding the same
+    # credential is how one of them ends up stale and the other ends up wrong.
+    # OPENAI_API_KEY is kept because it is what this was called before the LLM
+    # extraction stage was retired — but the key is the company gateway's, not
+    # OpenAI's, and the name said otherwise for months.
+    llm_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "VLLM_API_KEY", "LLM_API_KEY", "OPENAI_API_KEY"
+        ),
+    )
+    #: Self-hosted / company gateway that speaks the OpenAI API. Empty means the
+    #: real OpenAI endpoint.
+    llm_base_url: str = Field(
+        default="", validation_alias=AliasChoices("VLLM_BASE_URL", "LLM_BASE_URL")
+    )
 
     # --- Chatbot agent (LangGraph, question -> SQL over the warehouse) ---
-    # Self-hosted model behind an OpenAI-compatible endpoint. The id is
-    # unprefixed here (init_chat_model takes the provider separately), unlike
-    # ScrapeGraphAI's "openai/..." form above. Endpoint and key are shared with
-    # extraction: LLM_BASE_URL + OPENAI_API_KEY.
-    chatbot_model: str = "gemma-4"
+    # The model id is unprefixed here; init_chat_model takes the provider
+    # separately.
+    chatbot_model: str = Field(
+        default="gemma-4", validation_alias=AliasChoices("VLLM_MODEL", "CHATBOT_MODEL")
+    )
     # Hard caps on LLM-authored SQL: server-side cancel for runaway scans, and a
     # row cap so a SELECT * on launches can't flood the model's context.
     chatbot_sql_timeout_seconds: float = 15.0
@@ -105,19 +119,6 @@ class Settings(BaseSettings):
     # same-origin only. "*" is accepted outside production and refused inside
     # it — a wildcard plus a shared key is how the key ends up in a bundle.
     cors_origins: str = ""
-
-    # --- Crawling ---
-    # User-Agent sent on every request (both httpx and Playwright). Neutral by
-    # design: it identifies the traffic as an automated research crawler without
-    # naming the operator. Override via USER_AGENT in .env per environment; put
-    # a reachable contact address there so site owners can reach the team.
-    user_agent: str = "MarketIntelBot/1.0 (+mailto:research-bot@example.com)"
-    playwright_headless: bool = True
-    default_request_timeout_seconds: float = 30.0
-    default_rate_limit_per_host_seconds: float = Field(
-        default=2.0,
-        description="Minimum delay between requests to the same host.",
-    )
 
     # A collection that reached less than this share short of the catalogue may
     # not retire what it missed. Sized above the churn a healthy run shows and
@@ -161,6 +162,18 @@ class Settings(BaseSettings):
     def allowed_origins(self) -> list[str]:
         """Parsed CORS origins. Empty list = no cross-origin browser access."""
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @field_validator("enable_console", mode="before")
+    @classmethod
+    def _blank_means_unset(cls, value):
+        """A key left blank in .env is unset, not an empty value.
+
+        The templates document both of these as "leave blank" and both are
+        `| None`, but a blank line reaches pydantic as "" rather than as an
+        absent key — so copying .env.example verbatim, which is step one of
+        every setup, crashed the process before it read a single row.
+        """
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("api_keys")
     @classmethod
@@ -211,6 +224,11 @@ class Settings(BaseSettings):
                 "DATABASE_READONLY_URL is unset, so the chatbot would run its "
                 "generated SQL as the owner"
             )
+        if not self.scraper_db_url:
+            problems.append(
+                "SCRAPER_DB_URL is unset, so collection has nothing to read "
+                "and the catalogue would silently stop being refreshed"
+            )
         for name, url in (
             ("DATABASE_URL", self.database_url),
             ("DATABASE_READONLY_URL", self.database_readonly_url),
@@ -225,19 +243,5 @@ class Settings(BaseSettings):
                 "Refusing to start in production:\n  - " + "\n  - ".join(problems)
             )
 
-    @property
-    def sources_registry_path(self) -> Path:
-        """
-        Per-environment source registry: config/sources.<env>.yaml if it
-        exists, else config/sources.yaml. Lets dev crawl a fake/demo source
-        while prod crawls the real ones — adding a source stays one YAML edit.
-        """
-        env_specific = CONFIG_DIR / f"sources.{self.env.value}.yaml"
-        return env_specific if env_specific.exists() else CONFIG_DIR / "sources.yaml"
-
 
 settings = Settings()
-
-# Back-compat constant for callers that imported this directly. Prefer
-# settings.sources_registry_path so the choice stays environment-aware.
-SOURCES_REGISTRY_PATH = settings.sources_registry_path

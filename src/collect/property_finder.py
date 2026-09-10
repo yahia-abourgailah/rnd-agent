@@ -1,26 +1,27 @@
-"""Backfill client for Property Finder Egypt (propertyfinder.eg).
+"""Mapping Property Finder Egypt (propertyfinder.eg) onto the contract models.
 
-Like Nawy, Property Finder is a Next.js app that server-renders its data into a
-`__NEXT_DATA__` <script> tag — so we read structured JSON directly, no LLM. The
-new-projects listing is paginated (?page=N); each project record carries its
-developer and location inline, so developers and areas are derived from the
-projects rather than fetched separately (Property Finder exposes no standalone
-developer/area feed on this page).
+Property Finder is a Next.js app that server-renders its data into a
+`__NEXT_DATA__` <script> tag, so its records are structured JSON and no LLM is
+involved. We no longer fetch that page ourselves — the scraper project already
+does, and stores each project's payload untouched — so what is left here is the
+mapping, driven by collect/scraper_db.py.
 
-Shape (per project, from searchResult.data.projects):
+Shape (per project, unchanged by the scraper):
     id (uuid), title, developer{id,name,logoUrl}, location{id,fullName,...},
     startingPrice, priceRange{min,max}, propertyTypes[], deliveryDate,
-    stockAvailability, images[]
+    stockAvailability, amenities[], images[]
+
+Each project record carries its developer and location inline, so developers
+and areas are derived from the projects rather than read separately: Property
+Finder exposes no standalone developer or area feed.
 
 Fails safe: a shape change yields no records rather than a crash.
 """
 
-import json
 import logging
 import re
-from datetime import UTC, datetime
 
-from collect.base import CollectionResult, merge_by_source_id
+from collect.coerce import as_text
 from collect.field_map import PaymentTermsMap, read_terms
 from models import (
     Amenity,
@@ -30,7 +31,6 @@ from models import (
     delivery_year,
     normalize_property_types,
 )
-from watch.fetcher import Fetcher
 
 logger = logging.getLogger(__name__)
 
@@ -41,9 +41,6 @@ SOURCE = "property_finder"
 #: not label, so instalment years stay unread rather than guessed at.
 PAYMENT_TERMS = PaymentTermsMap(down_payment_pct="downPaymentPercentage")
 
-_LISTING_URL = "https://www.propertyfinder.eg/en/new-projects"
-_NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL)
-_MAX_PAGES = 80  # safety stop; the feed reports ~56 pages
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -63,44 +60,6 @@ def _district_and_city(location: dict) -> tuple[str | None, str | None]:
     city = parts[0]
     district = parts[1] if len(parts) >= 2 else parts[0]
     return district, city
-
-
-# --------------------------------------------------------------------------- #
-# Fetching (paginated __NEXT_DATA__)
-# --------------------------------------------------------------------------- #
-def _extract_projects(html: str) -> tuple[list[dict], int]:
-    """Return (projects, total_pages) from one listing page's __NEXT_DATA__."""
-    match = _NEXT_DATA_RE.search(html)
-    if not match:
-        return [], 0
-    try:
-        page_props = json.loads(match.group(1))["props"]["pageProps"]
-    except (json.JSONDecodeError, KeyError, TypeError):
-        return [], 0
-    search = page_props.get("searchResult") or {}
-    projects = ((search.get("data") or {}).get("projects")) or []
-    total_pages = ((search.get("meta") or {}).get("pagination") or {}).get("total") or 0
-    return projects, total_pages
-
-
-async def fetch_projects(fetcher: Fetcher, limit: int | None = None) -> list[dict]:
-    """Walk the new-projects listing page by page, collecting raw project dicts.
-
-    Uses fetcher.fetch_json purely as an HTTP GET (it returns the response text
-    on `.content`); the page is HTML with embedded JSON, not a JSON endpoint.
-    """
-    collected: list[dict] = []
-    for page_number in range(1, _MAX_PAGES + 1):
-        resp = await fetcher.fetch_json(f"{_LISTING_URL}?page={page_number}")
-        projects, total_pages = _extract_projects(resp.content)
-        if not projects:
-            break
-        collected.extend(projects)
-        if limit is not None and len(collected) >= limit:
-            return collected[:limit]
-        if total_pages and page_number >= total_pages:
-            break
-    return collected
 
 
 # --------------------------------------------------------------------------- #
@@ -213,7 +172,10 @@ def map_project(raw: dict) -> Project | None:
         installment_years=terms.installment_years,
         monthly_installment=terms.monthly_installment,
         image_url=images[0] if images else None,
-        description=location.get("fullName"),
+        # Coerced rather than passed through: two projects carry an empty
+        # fullName, and an empty string is neither a description nor None, so
+        # it fails validation and takes the whole run down with it.
+        description=as_text(location.get("fullName")),
         amenity_source_ids=[str(a["id"]) for a in _amenity_entries(raw)],
         raw=raw,
     )
@@ -252,28 +214,3 @@ def areas_from_projects(raws: list[dict]) -> list[Area]:
             )
     return list(seen.values())
 
-
-class PropertyFinderCollector:
-    """Property Finder: developers and areas are derived from the projects,
-    which is all the new-projects listing exposes."""
-
-    name = SOURCE
-    min_projects = 1000
-    rate_limit_seconds = 2
-
-    def __init__(self, fetcher: Fetcher, limit: int | None = None):
-        self.fetcher = fetcher
-        self.limit = limit
-
-    async def collect(self) -> CollectionResult:
-        raws = await fetch_projects(self.fetcher, self.limit)
-
-        return CollectionResult(
-            source=self.name,
-            developers=merge_by_source_id(developers_from_projects(raws)),
-            areas=merge_by_source_id(areas_from_projects(raws)),
-            projects=merge_by_source_id(p for p in (map_project(r) for r in raws) if p),
-            units=[],
-            amenities=amenities_from_projects(raws),
-            fetched_at=datetime.now(UTC),
-        )

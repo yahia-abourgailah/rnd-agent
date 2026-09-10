@@ -18,10 +18,19 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-launch_intel}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-launch_intel}
       POSTGRES_DB: ${POSTGRES_DB:-launch_intel}
+      # Read by docker/postgres-init/02-roles.sh when it creates the roles the
+      # rest of the stack logs in as. The same fallbacks the connection strings
+      # below use, so a host that sets neither still comes up consistent.
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-app_local_dev}
+      POSTGRES_RO_PASSWORD: ${POSTGRES_RO_PASSWORD:-ro_local_dev}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Auto-runs on first startup only: enables the pgvector extension.
+      # Auto-runs on first startup only: enables pgvector and creates the
+      # least-privilege roles.
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+      # The role definitions themselves, shared with the by-hand path so the
+      # two cannot drift.
+      - ./scripts/setup_roles.sql:/opt/setup_roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-launch_intel}"]
       interval: 5s
@@ -98,9 +107,9 @@ services:
       postgres:
         condition: service_healthy
 
-  # Collection, run on demand rather than served. Built from the worker target
-  # because Nawy's new-launches page is JS-rendered and needs Chromium, which
-  # the api image deliberately does not carry:
+  # Collection, run on demand rather than served. Reads the scraper project's
+  # database (SCRAPER_DB_URL, supplied by .env below), so it needs outbound
+  # network to that host and nothing else — no browser, no LLM:
   #
   #   docker compose run --rm collector python scripts/collect.py --source nawy
   #   docker compose run --rm collector python scripts/dedup.py
@@ -128,8 +137,7 @@ services:
   # Without this container nothing collects: the cadences in
   # pipeline/deployments.py are specs that something has to serve.
   #
-  # Same worker image as the collector, for the same reason — Nawy's
-  # new-launches page needs chromium.
+  # Same worker image as the collector — one image, two entrypoints.
   #
   # State lives in the container's own ephemeral Prefect server, so run history
   # does not survive a restart. The schedules do — they are re-declared from

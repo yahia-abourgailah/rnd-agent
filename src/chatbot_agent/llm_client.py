@@ -26,7 +26,7 @@ def get_llm() -> BaseChatModel:
     kwargs: dict = {
         "model": settings.chatbot_model,
         "model_provider": "openai",
-        "api_key": settings.openai_api_key or _PLACEHOLDER_API_KEY,
+        "api_key": settings.llm_api_key or _PLACEHOLDER_API_KEY,
     }
     if settings.llm_base_url:
         kwargs["base_url"] = settings.llm_base_url

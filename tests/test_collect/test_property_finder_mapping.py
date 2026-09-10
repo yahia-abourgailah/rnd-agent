@@ -95,38 +95,22 @@ def test_property_types_are_canonical(projects):
             assert " " not in property_type
 
 
+def test_an_empty_location_does_not_take_the_whole_run_down(projects):
+    """Two projects carry an empty fullName. An empty string is neither a
+    description nor None, so passing it through failed validation — and one
+    unvalidatable row aborted the collection of all 1,378."""
+    raw = dict(projects[0], location={"id": 40817, "fullName": ""})
+
+    project = pf.map_project(raw)
+
+    assert project is not None
+    assert project.description is None
+    assert project.area_source_id is None
+
+
 def test_records_missing_an_id_or_title_are_skipped():
     assert pf.map_project({"title": "No id"}) is None
     assert pf.map_project({"id": "abc"}) is None
-
-
-def test_projects_are_read_out_of_embedded_next_data(projects):
-    """Guards the extraction path itself, not just the mapping."""
-    html = (
-        '<html><body><script id="__NEXT_DATA__" type="application/json">'
-        + json.dumps(
-            {
-                "props": {
-                    "pageProps": {
-                        "searchResult": {
-                            "data": {"projects": projects},
-                            "meta": {"pagination": {"page": 1, "total": 57}},
-                        }
-                    }
-                }
-            }
-        )
-        + "</script></body></html>"
-    )
-
-    extracted, total_pages = pf._extract_projects(html)
-
-    assert len(extracted) == len(projects)
-    assert total_pages == 57
-
-
-def test_a_page_without_next_data_yields_nothing_rather_than_raising():
-    assert pf._extract_projects("<html><body>blocked</body></html>") == ([], 0)
 
 
 def test_district_is_taken_at_the_same_granularity_as_nawy_zones(projects):

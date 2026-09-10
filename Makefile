@@ -1,16 +1,15 @@
-.PHONY: dev test crawl migrate lint fmt up down up-prod down-prod \
+.PHONY: dev test migrate migrate-docker lint fmt up down up-prod down-prod \
 	collect collect-dry dedup docker-collect docker-collect-dry docker-dedup \
 	docker-collect-all
 
 # ENV_FILE selects which .env the app loads for host-side runs. The same `.env`
 # Docker Compose reads, so both paths see one set of values. Override per env:
-#   make crawl ENV_FILE=.env.staging
+#   make collect ENV_FILE=.env.staging SOURCE=nawy
 ENV_FILE ?= .env
 export ENV_FILE
 
 dev:
 	pip install -e ".[dev]"
-	playwright install chromium
 
 # --- Local dev stack (exposes ports on localhost) ---
 # API on :8000 (Swagger at /docs), Postgres and Redis alongside it.
@@ -42,19 +41,12 @@ lint:
 fmt:
 	ruff format src tests
 
-# Manually crawl+extract one source end-to-end and print the resulting Launch JSON.
-# The source registry is chosen by ENV (config/sources.<env>.yaml).
-# Usage: make crawl SOURCE=generic_developer_demo
-crawl:
-	python scripts/run_source.py --source $(SOURCE)
-
-# TODO(phase-later): wire real Alembic migrations once db/tables.py is implemented.
 migrate:
 	alembic upgrade head
 
 # Collect one source into the catalogue. SOURCE=nawy|property_finder
-# Host-side; needs a local venv with chromium installed for nawy. On a server,
-# use the containerised targets below instead.
+# Reads the scraper project's database (SCRAPER_DB_URL), so it needs network
+# access to that host and nothing else.
 collect:
 	python scripts/collect.py --source $(SOURCE)
 
@@ -66,9 +58,7 @@ collect-dry:
 dedup:
 	python scripts/dedup.py
 
-# Containerised collection, for hosts with no venv. Runs in the worker image,
-# which carries chromium — nawy's new-launches page is JS-rendered and the api
-# image deliberately has no browser.
+# Containerised collection, for hosts with no venv.
 docker-collect:
 	docker compose run --rm collector python scripts/collect.py --source $(SOURCE)
 

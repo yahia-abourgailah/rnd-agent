@@ -541,10 +541,12 @@ figure to forward to a client unchecked.
   connected. Anything labelled "the market" means those two.
 - **Primary and off-plan only.** Resale is deliberately excluded, so unit counts
   are lower than a public portal's and are not comparable to one.
-- **Collection runs on a schedule.** Nawy every 6 hours, Property Finder every
-  12, and the dedup pass daily at 05:00 Africa/Cairo. `meta.captured_at` is the
-  authority on how fresh a given answer is — read it rather than assuming a
-  cadence.
+- **Collection runs on a schedule.** Nawy daily at 02:00, Property Finder at
+  03:00, and the dedup pass at 05:00 Africa/Cairo. We no longer crawl the
+  portals: both sources are read from the R&D scraper project's database, which
+  is refreshed in batches every few weeks, so the numbers can legitimately be
+  unchanged for a while. `meta.captured_at` is the authority on how fresh a
+  given answer is — read it rather than assuming a cadence.
 - **Duplicate rate is ~16% for projects and ~26% for developers** — that is what
   dedup is removing. `/monitoring/quality` reports it live; it is a useful
   internal health panel and a bad thing to show a client.

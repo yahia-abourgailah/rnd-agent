@@ -3,7 +3,7 @@ and an eval run can pin the exact version it scored."""
 
 from pathlib import Path
 
-SYSTEM_PROMPT_VERSION = "system_v1"
+SYSTEM_PROMPT_VERSION = "system_v2"
 
 
 def load_system_prompt(version: str = SYSTEM_PROMPT_VERSION) -> str:

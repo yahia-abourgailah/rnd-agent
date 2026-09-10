@@ -1,7 +1,16 @@
 """One Prefect deployment per source, plus the dedup pass that must follow them.
 
-Cadence follows collection cost: an API scan can run often, a page-by-page
-scrape cannot.
+Cadence follows how often the data upstream actually changes, not how cheap it
+is to read. Both sources are now read from the scraper project's database in
+seconds, so cost stopped being the constraint — but that database is refreshed
+in occasional batches (2026-07-16, 08-20, 09-06, 09-09), not continuously.
+Collecting four times a day from something that changes every few weeks adds no
+freshness and writes ~120 identical availability snapshots per project between
+real changes, which is noise in the one table whose history cannot be rebuilt.
+
+Daily is the floor worth keeping: a snapshot a day is the resolution the
+availability history is read at, and it picks up a batch within a day of it
+landing.
 
 Dedup is scheduled rather than chained because the sources run on different
 cadences and must not block one another. It sits after the last daily source of
@@ -20,8 +29,8 @@ TIMEZONE = "Africa/Cairo"
 #: cron, in TIMEZONE. Hour matters: dedup must come after the daily sources,
 #: because a source run leaves newly-collected projects unlinked until it runs.
 SCHEDULES: dict[str, str] = {
-    "nawy": "0 */6 * * *",
-    "property_finder": "0 */12 * * *",
+    "nawy": "0 2 * * *",
+    "property_finder": "0 3 * * *",
 }
 
 DEDUP_DEPLOYMENT: dict = {

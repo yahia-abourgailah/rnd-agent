@@ -1,12 +1,12 @@
 """Payment terms are read through each source's declared paths.
 
-The paths these tests exercise are the live ones: Nawy nests its plan under
-`developerPlan`, Property Finder states a down payment at the top level.
+The paths these tests exercise are the live ones: Nawy states its instalment
+figures at the top level of a record, Property Finder its down payment share.
 """
 
 from collect.field_map import PaymentTermsMap, read_terms, walk
-from collect.nawy import PAYMENT_TERMS as NAWY_TERMS
 from collect.property_finder import PAYMENT_TERMS as PROPERTY_FINDER_TERMS
+from collect.scraper_db import NAWY_PAYMENT_TERMS as NAWY_TERMS
 
 
 def test_walk_returns_none_for_a_path_the_record_does_not_have():
@@ -14,15 +14,20 @@ def test_walk_returns_none_for_a_path_the_record_does_not_have():
     assert walk({"developerPlan": None}, "developerPlan.downPaymentPercentage") is None
 
 
-def test_nawy_terms_come_from_the_developer_plan():
-    record = {
-        "developerPlan": {"downPaymentPercentage": 1.5, "numberOfInstallmentYears": 15}
-    }
+def test_nawy_terms_come_from_the_top_level_of_the_record():
+    """`min_installments` is the monthly payment, despite the plural."""
+    record = {"max_installment_years": 9, "min_installments": 229583}
 
     terms, problems = read_terms(record, NAWY_TERMS)
 
-    assert (terms.down_payment_pct, terms.installment_years) == (1.5, 15.0)
+    assert (terms.installment_years, terms.monthly_installment) == (9.0, 229583.0)
     assert problems == []
+
+
+def test_nawy_declares_no_down_payment_path():
+    """Nawy publishes an amount rather than a share, so the share is computed
+    from the price instead of read (collect.scraper_db._down_payment_pct)."""
+    assert NAWY_TERMS.down_payment_pct is None
 
 
 def test_property_finder_terms_come_from_the_top_level():
@@ -42,12 +47,12 @@ def test_a_field_the_source_does_not_publish_is_none_not_zero():
 
 
 def test_an_unreadable_figure_is_reported_and_left_null():
-    record = {"developerPlan": {"downPaymentPercentage": "on request"}}
+    record = {"max_installment_years": "on request"}
 
     terms, problems = read_terms(record, NAWY_TERMS)
 
-    assert terms.down_payment_pct is None
-    assert [p.field for p in problems] == ["down_payment_pct"]
+    assert terms.installment_years is None
+    assert [p.field for p in problems] == ["installment_years"]
     assert "on request" in problems[0].reason
 
 

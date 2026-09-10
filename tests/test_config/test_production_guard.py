@@ -16,6 +16,7 @@ SAFE = {
     "cors_origins": "https://crm.example.com",
     "database_url": "postgresql+psycopg://app:s3cret@host/db",
     "database_readonly_url": "postgresql+psycopg://ro:s3cret@host/db",
+    "scraper_db_url": "postgresql+psycopg://intel_app:s3cret@host/tai_ai_db",
 }
 
 
@@ -43,6 +44,14 @@ def test_a_missing_readonly_url_refuses_to_start():
     """Without it the chatbot's generated SQL runs as the owner."""
     with pytest.raises(RuntimeError, match="DATABASE_READONLY_URL"):
         _settings(database_readonly_url="").assert_production_ready()
+
+
+def test_a_missing_scraper_url_refuses_to_start():
+    """Collection reads the scraper project's database. Without it every run
+    fails, the catalogue quietly stops being refreshed, and the API keeps
+    serving last month's numbers as though they were current."""
+    with pytest.raises(RuntimeError, match="SCRAPER_DB_URL"):
+        _settings(scraper_db_url="").assert_production_ready()
 
 
 def test_every_problem_is_reported_at_once():

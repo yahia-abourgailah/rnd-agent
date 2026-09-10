@@ -37,3 +37,11 @@ jobs:
 
       - name: Test
         run: pytest -q
+
+      # Two heads is what a merge of two branches that each added a migration
+      # produces. Nothing fails until a deploy runs `alembic upgrade head` and
+      # is told it is ambiguous, by which time the release is already going out.
+      - name: Migrations have a single head
+        run: |
+          heads=$(alembic heads | grep -c '(head)')
+          test "$heads" -eq 1 || { alembic heads; echo "expected 1 head, found $heads"; exit 1; }

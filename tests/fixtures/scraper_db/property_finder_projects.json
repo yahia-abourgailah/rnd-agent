@@ -1,0 +1,403 @@
+[
+  {
+    "source_id": "1259efad-5aee-4037-8ff2-8c7029ad669f",
+    "name_en": "Creek View",
+    "name_ar": null,
+    "slug": null,
+    "url": null,
+    "description_en": null,
+    "area_name": "Cairo,New Cairo City",
+    "starting_price": "6791706.00",
+    "currency": "EGP",
+    "status": null,
+    "raw": {
+      "id": "1259efad-5aee-4037-8ff2-8c7029ad669f",
+      "title": "Creek View",
+      "images": [
+        "https://new-projects-media.propertyfinder.com/project/1259efad-5aee-4037-8ff2-8c7029ad669f/gallery/image/n7Ebk3U8tdlyztrJgneKplzGOg_r0aks98E0_Tn30ME=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/1259efad-5aee-4037-8ff2-8c7029ad669f/gallery/image/GOrJuw9Jll6ejsVe8TxWTvm3HHo8fD38v64pCfywNpE=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/1259efad-5aee-4037-8ff2-8c7029ad669f/gallery/image/qvEKpB8wLTRx3R2bXrEfV0bTdqTJAZcCaaV0oKjaQFI=/medium.webp"
+      ],
+      "leadCta": null,
+      "bedrooms": [],
+      "location": {
+        "id": 2255,
+        "fullName": "Cairo,New Cairo City",
+        "coordinates": {
+          "lat": 30.04074712,
+          "lng": 31.47093773,
+          "lon": 31.47093773
+        }
+      },
+      "shareUrl": "/en/new-projects/mountain-view/creek-view",
+      "amenities": [
+        {
+          "id": "fca55018-33f9-4493-a88c-eff88a17436d",
+          "name": "Kids Area"
+        },
+        {
+          "id": "0661e584-e5b6-4bec-8f95-71fb0709df39",
+          "name": "Cycle track"
+        },
+        {
+          "id": "b370035c-e8c6-4a42-8cc6-508c9d8e6bd2",
+          "name": "CCTV Security"
+        },
+        {
+          "id": "1e9d2679-ddf9-4aa3-9034-934ee66060b3",
+          "name": "Landscaped Parks"
+        },
+        {
+          "id": "ad4c7ef3-ba7b-47f6-82b4-f2d6efe4fa11",
+          "name": "Landscaped Gardens"
+        }
+      ],
+      "developer": {
+        "id": "8b5d48ad-3d36-4694-b079-6a8807d6fcc9",
+        "name": "Mountain View",
+        "logoUrl": "https://new-projects-media.propertyfinder.com/developer/8b5d48ad-3d36-4694-b079-6a8807d6fcc9/logo/image/0RtGgT3lMUGYjrEgcjcwiwgVCMUukkJTU31oXRGhsRs=/original.webp"
+      },
+      "priceRange": null,
+      "salesPhase": null,
+      "campaignType": "project",
+      "deliveryDate": "2030-12-30T00:00:00Z",
+      "hotnessLevel": 98,
+      "paymentPlans": [
+        "5"
+      ],
+      "propertyTypes": [],
+      "startingPrice": 6791706,
+      "weightRanking": 100,
+      "contactOptions": [
+        {
+          "link": "https://wa.me/20221257340?text=Hello%2C+I+am+interested+in+learning+more+about+Creek+View+which+I+found+on+Property+Finder.+Project+link%3A+https%3A%2F%2Fwww.propertyfinder.eg%2Fen%2Fnew-projects%2Fmountain-view%2Fcreek-view%0A",
+          "type": "whatsapp"
+        }
+      ],
+      "minResalePrice": null,
+      "salesStartDate": null,
+      "constructionPhase": "not_started",
+      "stockAvailability": "available",
+      "constructionProgress": null,
+      "downPaymentPercentage": 5
+    }
+  },
+  {
+    "source_id": "00fea4e0-ebfb-4032-810b-10821fc94f7e",
+    "name_en": "The Iris in SwanLake Residence",
+    "name_ar": null,
+    "slug": null,
+    "url": null,
+    "description_en": null,
+    "area_name": "Cairo,New Cairo City",
+    "starting_price": "19100000.00",
+    "currency": "EGP",
+    "status": null,
+    "raw": {
+      "id": "00fea4e0-ebfb-4032-810b-10821fc94f7e",
+      "title": "The Iris in SwanLake Residence",
+      "images": [
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/wqNff52pDFbxIyMFw_MW0Bw52wDlhHAQm1U047jiixw=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/cyJ8Fv-AM2xhgUYSKoezzDvcIUffhk3ZP9TRkYi35ZM=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/Uh5QZrHVBZaUolujT58DC48zK4Hh47c4rdXkOMC3qLA=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/WptCU4qoAeFto38Q5E8nL0Bn6g1-DG-Cs4_nGt8dWE8=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/ePDFaepQ4aw0-uKDonQsLicwIXWIVxJrRCzGAjKshE8=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/00fea4e0-ebfb-4032-810b-10821fc94f7e/gallery/image/SXRDVm6rV1eZ_DrjEpW20wCBYaah10Gb-u7_kEiGnIU=/medium.webp"
+      ],
+      "leadCta": null,
+      "bedrooms": [],
+      "location": {
+        "id": 2255,
+        "fullName": "Cairo,New Cairo City",
+        "coordinates": {
+          "lat": 30.04074712,
+          "lng": 31.47093773,
+          "lon": 31.47093773
+        }
+      },
+      "shareUrl": "/en/new-projects/hassan-allam-holding/the-iris-in-swanlake-residence",
+      "amenities": [
+        {
+          "id": "1447370b-1906-40b4-9684-528c1c7d4c99",
+          "name": "Shopping area"
+        },
+        {
+          "id": "6ecd15ab-93b8-482b-9dad-902f5b57fbd4",
+          "name": "Hotel and Spa Facilities"
+        },
+        {
+          "id": "8eafd980-4eed-4f22-bbf0-9c1b40f30e6e",
+          "name": "Health Club"
+        },
+        {
+          "id": "b370035c-e8c6-4a42-8cc6-508c9d8e6bd2",
+          "name": "CCTV Security"
+        },
+        {
+          "id": "14816288-6a00-40dc-b809-d31bc9aed934",
+          "name": "On-Site Maintenance"
+        },
+        {
+          "id": "37a20f54-7040-440d-9ff7-28e4d5b2be86",
+          "name": "Laundry and Dry Cleaning Services"
+        },
+        {
+          "id": "5c6a5637-5b4f-4edc-9f47-d753dea41898",
+          "name": "Well-being and Fitness"
+        }
+      ],
+      "developer": {
+        "id": "4134de76-e10b-4f95-a17c-20dc364f863e",
+        "name": "Hassan Allam Holding",
+        "logoUrl": "https://new-projects-media.propertyfinder.com/developer/4134de76-e10b-4f95-a17c-20dc364f863e/logo/image/E2BtCRPPDGFCNY_OApdE75c3Y06TqpB1fopgCofXCzE=/original.webp"
+      },
+      "priceRange": null,
+      "salesPhase": null,
+      "campaignType": null,
+      "deliveryDate": "2024-12-30T22:00:00Z",
+      "hotnessLevel": 77,
+      "paymentPlans": [],
+      "propertyTypes": [],
+      "startingPrice": 19100000,
+      "weightRanking": 100,
+      "contactOptions": [
+        {
+          "link": "https://wa.me/20221257340?text=Hello%2C+I+am+interested+in+learning+more+about+The+Iris+in+SwanLake+Residence+which+I+found+on+Property+Finder.+Project+link%3A+https%3A%2F%2Fwww.propertyfinder.eg%2Fen%2Fnew-projects%2Fhassan-allam-holding%2Fthe-iris-in-swanlake-residence%0A",
+          "type": "whatsapp"
+        }
+      ],
+      "minResalePrice": null,
+      "salesStartDate": null,
+      "constructionPhase": "completed",
+      "stockAvailability": "might_be_sold_out",
+      "constructionProgress": null,
+      "downPaymentPercentage": null
+    }
+  },
+  {
+    "source_id": "0070ee63-6842-4674-bdc0-6c7ddc10bbaa",
+    "name_en": "Meadows",
+    "name_ar": null,
+    "slug": null,
+    "url": null,
+    "description_en": null,
+    "area_name": "Cairo,New Heliopolis",
+    "starting_price": "0.00",
+    "currency": "EGP",
+    "status": null,
+    "raw": {
+      "id": "0070ee63-6842-4674-bdc0-6c7ddc10bbaa",
+      "title": "Meadows",
+      "images": [
+        "https://new-projects-media.propertyfinder.com/project/0070ee63-6842-4674-bdc0-6c7ddc10bbaa/gallery/image/SsMFI3-Vt1Z0EgwIqczBlDxUTCTf66T1M9MYyq2ccXc=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/0070ee63-6842-4674-bdc0-6c7ddc10bbaa/gallery/image/VcM_cHO3EUkmJ3n8XWBcIs2bN71JFM0D0dQRbQpQy_o=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/0070ee63-6842-4674-bdc0-6c7ddc10bbaa/gallery/image/yRjgfzz-xDvs7i9amVkjQcu8cMQWrlEb8nfljPvT5i0=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/0070ee63-6842-4674-bdc0-6c7ddc10bbaa/gallery/image/TizfK_EZtkfqvhNmQJ34Gc437DKbu5eBk3kYaD5soqQ=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/0070ee63-6842-4674-bdc0-6c7ddc10bbaa/gallery/image/JGjKhyWuH4s4ZDn7G2Mj2QFEEndoO9oaQ0Meqj-vhtI=/medium.webp"
+      ],
+      "leadCta": null,
+      "bedrooms": [
+        "3",
+        "4"
+      ],
+      "location": {
+        "id": 20209,
+        "fullName": "Cairo,New Heliopolis",
+        "coordinates": {
+          "lat": 30.13497418,
+          "lng": 31.67285442,
+          "lon": 31.67285442
+        }
+      },
+      "shareUrl": "/en/new-projects/sodic/meadows",
+      "amenities": [
+        {
+          "id": "fca55018-33f9-4493-a88c-eff88a17436d",
+          "name": "Kids Area"
+        },
+        {
+          "id": "57182006-e477-43b0-b515-8be769e93c9a",
+          "name": "Gymnasium"
+        },
+        {
+          "id": "b370035c-e8c6-4a42-8cc6-508c9d8e6bd2",
+          "name": "CCTV Security"
+        },
+        {
+          "id": "1e9d2679-ddf9-4aa3-9034-934ee66060b3",
+          "name": "Landscaped Parks"
+        },
+        {
+          "id": "ad4c7ef3-ba7b-47f6-82b4-f2d6efe4fa11",
+          "name": "Landscaped Gardens"
+        },
+        {
+          "id": "ee24fc85-a693-46f4-8d7b-ad4885d1a35e",
+          "name": "Infinity Pool"
+        }
+      ],
+      "developer": {
+        "id": "87bf6aea-4887-45d8-b524-b48369fe45e7",
+        "name": "Sodic",
+        "logoUrl": "https://new-projects-media.propertyfinder.com/developer/87bf6aea-4887-45d8-b524-b48369fe45e7/logo/image/9hq1MBRIKd8l4C6-pFr3kPQksa8ShShBGzCq2WISZEA=/original.png"
+      },
+      "priceRange": null,
+      "salesPhase": null,
+      "campaignType": null,
+      "deliveryDate": null,
+      "hotnessLevel": 100,
+      "paymentPlans": [],
+      "propertyTypes": [
+        "villa",
+        "townhouse",
+        "apartment",
+        "penthouse"
+      ],
+      "startingPrice": 0,
+      "weightRanking": 100,
+      "contactOptions": [
+        {
+          "link": "https://wa.me/20221257340?text=Hello%2C+I+am+interested+in+learning+more+about+Meadows+which+I+found+on+Property+Finder.+Project+link%3A+https%3A%2F%2Fwww.propertyfinder.eg%2Fen%2Fnew-projects%2Fsodic%2Fmeadows%0A",
+          "type": "whatsapp"
+        }
+      ],
+      "minResalePrice": null,
+      "salesStartDate": null,
+      "constructionPhase": "under_construction",
+      "stockAvailability": "might_be_sold_out",
+      "constructionProgress": null,
+      "downPaymentPercentage": null
+    }
+  },
+  {
+    "source_id": "008b96a8-a159-49b8-9d70-ead802d3b607",
+    "name_en": "Ever New Cairo",
+    "name_ar": null,
+    "slug": null,
+    "url": null,
+    "description_en": null,
+    "area_name": "Cairo,New Cairo City,The 5th Settlement,5th Settlement Compounds,Ever New Cairo",
+    "starting_price": "33500000.00",
+    "currency": "EGP",
+    "status": null,
+    "raw": {
+      "id": "008b96a8-a159-49b8-9d70-ead802d3b607",
+      "title": "Ever New Cairo",
+      "images": [
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/aimUmvYz0aItl7BeNyrDwcNijpicq-N80L7T6QHoBAc=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/KpY4hUCWStnw-mSQVvwP26b0xVn4W3Bei32keULQ_Ng=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/0v9QpsvqFMv4D-TZAPyGmlI5TswEiVkqlXKz6TgEFyA=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/IU6mWXK5feDt5je9yi55a_HzgcSLoPlH0PXtQO80gPI=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/rIMGRQrtF2KqWF3xknqGIA1PzDBvCoB84Y_XAusLB7E=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/dXKmvbngyqo_GanU8Br8JwB2nnyTP4hFH8bTPN-fi5U=/medium.webp",
+        "https://new-projects-media.propertyfinder.com/project/008b96a8-a159-49b8-9d70-ead802d3b607/gallery/image/V3390BfwbOylEBDGOlQXyK5UJPnvgh5NJZHetpYV3WQ=/medium.webp"
+      ],
+      "leadCta": null,
+      "bedrooms": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "location": {
+        "id": 41769,
+        "fullName": "Cairo,New Cairo City,The 5th Settlement,5th Settlement Compounds,Ever New Cairo",
+        "coordinates": {
+          "lat": 29.95721405609,
+          "lng": 31.55578623307,
+          "lon": 31.55578623307
+        }
+      },
+      "shareUrl": "/en/new-projects/cred-developments/ever-new-cairo",
+      "amenities": [
+        {
+          "id": "b4a45482-e083-4ba6-8cfd-07bd8c89da4c",
+          "name": "Clubhouse"
+        },
+        {
+          "id": "f5f9faba-b821-4a0b-bae0-a8149da7fb08",
+          "name": "Lakes"
+        },
+        {
+          "id": "ed8d5db0-7237-44ba-b699-694ba6c24e28",
+          "name": "Golf Club and Clubhouse"
+        },
+        {
+          "id": "cd9ce638-861b-4b9f-877d-11a7bc7d8055",
+          "name": "Gated Community"
+        },
+        {
+          "id": "0661e584-e5b6-4bec-8f95-71fb0709df39",
+          "name": "Cycle track"
+        },
+        {
+          "id": "718777b4-fdc6-4c7b-8476-ecf1ebb03234",
+          "name": "Cinema"
+        },
+        {
+          "id": "019ff385-1d6f-4409-b117-065b0a644fa3",
+          "name": "Bicycle Track"
+        },
+        {
+          "id": "d5b70f57-60e2-4457-9901-1fa330666eaf",
+          "name": "Yoga room"
+        },
+        {
+          "id": "40039522-2014-4817-b7d2-970c3b2a9d45",
+          "name": "Running Track"
+        },
+        {
+          "id": "1e9d2679-ddf9-4aa3-9034-934ee66060b3",
+          "name": "Landscaped Parks"
+        },
+        {
+          "id": "ad4c7ef3-ba7b-47f6-82b4-f2d6efe4fa11",
+          "name": "Landscaped Gardens"
+        },
+        {
+          "id": "ee24fc85-a693-46f4-8d7b-ad4885d1a35e",
+          "name": "Infinity Pool"
+        },
+        {
+          "id": "9b8fd993-144d-433a-aeb5-62dd9eed39cd",
+          "name": "Indoor Swimming Pool"
+        }
+      ],
+      "developer": {
+        "id": "69480df8-d475-44fa-a7c9-06aa7b539260",
+        "name": "Cred Developments",
+        "logoUrl": "https://new-projects-media.propertyfinder.com/developer/69480df8-d475-44fa-a7c9-06aa7b539260/logo/image/S8ZBX2OFqP8dx-DATI9EOwmC5YjHwlWRKnlAx2aWOsg=/original.png"
+      },
+      "priceRange": {
+        "max": 30035699,
+        "min": 9035762
+      },
+      "salesPhase": null,
+      "campaignType": "project",
+      "deliveryDate": "2029-12-30T08:55:15.514Z",
+      "hotnessLevel": 76,
+      "paymentPlans": [
+        "20"
+      ],
+      "propertyTypes": [
+        "apartment",
+        "townhouse",
+        "villa"
+      ],
+      "startingPrice": 33500000,
+      "weightRanking": 100,
+      "contactOptions": [
+        {
+          "link": "https://wa.me/20221257340?text=Hello%2C+I+am+interested+in+learning+more+about+Ever+New+Cairo+which+I+found+on+Property+Finder.+Project+link%3A+https%3A%2F%2Fwww.propertyfinder.eg%2Fen%2Fnew-projects%2Fcred-developments%2Fever-new-cairo%0A",
+          "type": "whatsapp"
+        }
+      ],
+      "minResalePrice": null,
+      "salesStartDate": null,
+      "constructionPhase": "under_construction",
+      "stockAvailability": "available",
+      "constructionProgress": null,
+      "downPaymentPercentage": 0
+    }
+  }
+]

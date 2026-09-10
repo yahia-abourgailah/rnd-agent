@@ -1,102 +1,134 @@
 # Competitive Launch Intelligence System
 
-Automated pipeline for The Address Investments that monitors competitor
-real-estate project launches across Egyptian sources, extracts structured
-data, deduplicates the same launch reported by multiple sources, stores it,
-and notifies the R&D team with source links.
+A connected catalogue of the Egyptian new-build market for The Address
+Investments: every developer, project, unit and zone the market publishes,
+deduplicated across sources and served to the R&D team's CRM over a read-only
+API.
 
 ## Pipeline stages
 
 ```
-Watch → Extract → Dedup → Store → Notify
+Collect → Dedup → Store → Serve
 ```
 
-Each stage is a self-contained module under `src/`. Stages
-communicate **only** through the shared Pydantic models in
-`src/models/`. Detection and extraction are deliberately
-separate: `watch/change_detector.py` cheaply detects whether a page changed;
-`extract/extractor.py` (an expensive LLM call) only runs on content that did.
+Each stage is a self-contained package under `src/`, and stages communicate
+**only** through the shared Pydantic models in `src/models/`. A source's shape
+stops at `collect/`: everything downstream sees contract models, so no query,
+report or endpoint has to know which portal a row came from.
 
-## Phase status
+| Stage    | Status |
+|----------|--------|
+| models   | ✅ the shared contract |
+| collect  | ✅ both sources, read from the scraper project's database |
+| dedup    | ✅ cross-source, RapidFuzz + union-find, `canonical_id` |
+| db       | ✅ Postgres, Alembic-managed, single migration head |
+| api      | ✅ 18 read endpoints, API-key auth, CORS, liveness + readiness |
+| chatbot  | ✅ LangGraph agent answering in SQL, on a read-only role |
+| notify   | 🚧 stubbed — Slack delivery needs a `SLACK_BOT_TOKEN` |
+| feedback | 🚧 stubbed — coupled to the Slack alerts |
 
-This repo currently implements **Phase 1**: shared contracts + one working
-end-to-end extraction path (crawl → detect change → extract → log JSON).
-No dedup, no DB persistence, no Slack notifications yet — those stages exist
-as stubs with `TODO(phase-later)` markers so the second developer has a
-structure to build against without breaking imports.
+## Where the data comes from
 
-| Stage    | Status                                             |
-|----------|-----------------------------------------------------|
-| models   | ✅ implemented — the shared contract                 |
-| watch    | ✅ fetcher, change_detector, base adapter + 1 adapter |
-| extract  | ✅ ScrapeGraphAI-based extractor + prompts            |
-| pipeline | ✅ thin Prefect flow wiring watch → extract           |
-| dedup    | 🚧 stubbed only                                       |
-| db       | 🚧 stubbed only                                       |
-| notify   | 🚧 stubbed only                                       |
-| feedback | 🚧 stubbed only                                       |
-| metrics  | 🚧 stubbed only                                       |
-| api      | 🚧 stubbed only (health check works)                  |
+**We do not crawl.** The R&D scraper project already fetches Nawy and Property
+Finder and publishes them into `realestate.*` in its own database (`tai_ai_db`);
+`src/collect/scraper_db.py` maps those tables onto our contract models. Point
+`SCRAPER_DB_URL` at it — read-only credentials are enough.
+
+This replaced a `watch/` + `extract/` path that crawled the same two portals and
+had an LLM write into a flat `launches` table nothing ever read. That path was
+retired on 2026-09-10; see §9 of `docs/PROJECT_STATUS.md` for what went and why.
+The practical consequence: adding a third source is now a request to the scraper
+team rather than an adapter written here, and our freshness is their schedule —
+so every run logs how old their copy is.
 
 ## Getting started
 
 ```bash
-cp .env.example .env        # fill in OPENAI_API_KEY at minimum
-make dev                    # installs deps + playwright browser
-make up                     # starts postgres+pgvector, redis (not required for Phase 1 flow)
-make test
-make crawl SOURCE=generic_developer_demo
+cp .env.example .env    # fill in SCRAPER_DB_URL at minimum
+make dev                # installs deps — no browser needed
+make up                 # postgres+pgvector, redis, the API
+make test               # 777 tests, fully offline: no database, no network, no LLM
 ```
 
-## Adding a source
+Then collect, dedup and serve:
 
-1. Write an adapter in `src/watch/adapters/your_source.py`
-   implementing `BaseAdapter` (see `watch/base.py`).
-2. Register it in `watch/adapters/__init__.py`.
-3. Add one entry to `config/sources.yaml` pointing `adapter_name` at it.
+```bash
+make collect-dry SOURCE=nawy      # read + map + report, write nothing
+make collect SOURCE=nawy
+make collect SOURCE=property_finder
+make dedup                        # always after collecting — see below
+```
+
+**Always run dedup after collecting.** A source run repoints projects at that
+source's own developer, which undoes the canonical mapping. Collection without
+dedup leaves the API answering, with wrong numbers.
+
+Collection is scheduled by `src/pipeline/deployments.py` — Nawy daily at 02:00,
+Property Finder at 03:00, dedup at 05:00 Africa/Cairo. Daily rather than hourly
+because the scraper's catalogue refreshes in batches weeks apart, and polling
+faster only writes duplicate availability snapshots.
+
+## Health
+
+- `/health` — liveness. No I/O: the container healthcheck polls it every ten
+  seconds and a failure restarts the container, so it must not fail for a reason
+  a restart cannot fix.
+- `/health/ready` — readiness. Our own database gates the verdict; an empty
+  catalogue is *not* ready, because every insights endpoint answers an empty
+  catalogue with zeroes that read as "the market is empty". The scraper database
+  is reported but never fatal — it matters at collection time, hours later.
+
+Both stay unauthenticated: a probe that needs a key reports an outage the first
+time a key rotates.
 
 ## Environments (dev / staging / production)
 
-The **same code** runs in all three environments — only configuration
-changes. Two things pick the environment:
+The **same code and the same image** run in all three; only configuration
+changes. `ENV_FILE` picks which env file is loaded (default `.env`), and `ENV`
+inside it gates environment-specific behaviour such as `settings.is_production`.
 
-1. **`ENV_FILE`** — which env file the app loads. Defaults to `.env`.
-   `config/settings.py` reads it at startup.
-2. **`ENV`** (inside that file) — sets `settings.env`, which in turn selects
-   the source registry `config/sources.<env>.yaml` and gates
-   environment-specific behavior (e.g. `settings.is_production`).
+| Concern        | dev                    | staging              | production                 |
+|----------------|------------------------|----------------------|----------------------------|
+| Env file       | `.env`                 | `.env`               | `.env` / injected env vars |
+| Postgres/Redis | local docker-compose   | staging's own        | managed                    |
+| Scraper DB     | shared read-only DSN   | same                 | same                       |
+| API auth       | may be off             | on                   | on, refuses to start without |
+| Slack channel  | `#launch-alerts-dev`   | `#launch-alerts-staging` | `#launch-alerts`       |
 
-| Concern        | dev                          | staging                      | production                       |
-|----------------|------------------------------|------------------------------|----------------------------------|
-| Env file       | `.env`                       | `.env` (staging's own values) | `.env` / injected env vars      |
-| Postgres/Redis | local docker-compose         | staging's own                | prod's own / managed             |
-| Sources        | `sources.development.yaml` (1 demo) | (falls back to prod list) | `sources.production.yaml`   |
-| LLM model      | `openai/gpt-4o-mini`         | `openai/gpt-4o`              | `openai/gpt-4o`                  |
-| Slack channel  | `#launch-alerts-dev`         | `#launch-alerts-staging`     | `#launch-alerts` (real)          |
+**Every host has exactly one `.env` at the repo root.** Docker Compose reads it
+automatically and will not start without it. Real `.env*` files are gitignored;
+only the `*.example` templates are tracked. In staging and production, prefer
+injecting secrets as real environment variables from a secret manager.
 
-**Every host has exactly one `.env` at the repo root**, whatever the
-environment — Docker Compose reads that name automatically and will not start
-without it. Copy the template that matches the host and fill it in. Real
-`.env*` files are gitignored; only the `*.example` templates are tracked. In
-staging/prod, prefer injecting secrets as real environment variables from a
-secret manager rather than a file on disk.
+Production **refuses to start** on a configuration that is silently wrong: no
+API key, a key under 32 characters, a wildcard CORS origin, a missing read-only
+database URL, a missing `SCRAPER_DB_URL`, or a compose fallback password still
+in a connection string. A startup failure is loud; a quiet 200 is not.
 
 ```bash
-# any host
-cp .env.example .env         # or .env.staging.example / .env.production.example
-make up                      # local postgres+redis
-make crawl SOURCE=generic_developer_demo
-
-make up-prod                 # base + docker-compose.prod.yml overlay
+cp .env.example .env    # or .env.staging.example / .env.production.example
+make up                 # local stack
+make up-prod            # base + docker-compose.prod.yml overlay
 ```
 
-**Promotion flow:** `feature branch → main → (auto-deploy) staging →
-(manual approve / tag) production`. Build one image, promote the *same*
-image forward — never build a separate prod artifact. DB migrations
-(Alembic, once `db/tables.py` exists) run per-environment on deploy.
+**Promotion:** `feature branch → main → (auto-deploy) staging → (manual approve
+/ tag) production`. Build one image and promote the *same* image forward. CI
+runs lint, the full test suite, and asserts the Alembic chain has a single head
+— two heads is what merging two branches that each added a migration produces,
+and nothing fails until a deploy runs `alembic upgrade head`.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| `docs/PROJECT_STATUS.md` | Where the project is. Read top to bottom to pick it up. |
+| `docs/HANDOFF.md` | Getting productive in the code. |
+| `docs/DATABASE_SCHEMA.md` | The schema, the roles, and the invariants. |
+| `docs/FRONTEND_INTEGRATION.md` | The API contract handed to the CRM team. |
+| `docs/INSIGHTS_EQUATIONS.md` | How every published figure is computed. |
 
 ## Shared contract
 
-See `src/models/launch.py` for the canonical `Launch` schema.
-**Do not change these models without syncing with the other developer** —
-the dedup/notify side is built directly against this contract.
+See `src/models/` for the canonical schemas. **Do not change these models
+without syncing with the other developer** — dedup, the API and the chatbot are
+all built directly against them.
