@@ -1,4 +1,4 @@
-.PHONY: dev test migrate migrate-docker lint fmt up down up-prod down-prod \
+.PHONY: dev test smoke migrate migrate-docker lint fmt up down up-prod down-prod \
 	collect collect-dry dedup docker-collect docker-collect-dry docker-dedup \
 	docker-collect-all
 
@@ -7,6 +7,11 @@
 #   make collect ENV_FILE=.env.staging SOURCE=nawy
 ENV_FILE ?= .env
 export ENV_FILE
+
+# Defaults for `make smoke`; override per deployment.
+BASE_URL ?= http://127.0.0.1:8000
+API_KEY ?=
+CHAT ?=
 
 dev:
 	pip install -e ".[dev]"
@@ -34,6 +39,14 @@ down-prod:
 
 test:
 	pytest -v
+
+# Prove a *running deployment* works, which the offline suite cannot: migrated,
+# populated, every endpoint answering, envelopes well formed, two screens
+# reconciling. Point it at whatever you just deployed.
+#   make smoke BASE_URL=https://api.example.com API_KEY=sk_... CHAT=--with-chat
+# @ so the key is not echoed into a terminal scrollback or a CI log.
+smoke:
+	@python scripts/smoke.py --base-url $(BASE_URL) --api-key $(API_KEY) $(CHAT)
 
 lint:
 	ruff check src tests
