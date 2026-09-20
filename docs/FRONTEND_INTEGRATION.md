@@ -384,15 +384,18 @@ because it carries the fix:
 
 ```json
 { "error": "unsupported_parameter",
-  "detail": "zone is not supported on /insights/property-mix",
-  "supported": ["dedup", "source"] }
+  "detail": "not_a_parameter is not supported on /insights/zones",
+  "supported": ["dedup", "limit", "source", "zone"] }
 ```
 
-**Changed 2026-08-18.** Previously `?zone=New Cairo` on `/insights/property-mix`
-returned national figures with a `200` — a zone-filtered chart showing
-unfiltered data, with nothing to indicate it. If you have code sending `zone` to
-an endpoint that never supported it, that code was already broken and will now
-say so. Only `/market-share` and the catalogue routes take `zone`.
+**Changed 2026-08-18.** Previously a parameter an endpoint did not declare was
+ignored and the request answered `200` — a zone-filtered chart showing
+unfiltered data, with nothing to indicate it. If you have code sending a
+parameter an endpoint never supported, that code was already broken and will now
+say so.
+
+Every `/insights/*` endpoint except `/insights/glossary` now takes `zone`, so
+the parameter itself is rarely the problem; a typo in its name is.
 
 A `503` on `/chat` does **not** mean the API is down. The chat agent is
 deliberately isolated: if it fails to start, every other endpoint keeps serving.
