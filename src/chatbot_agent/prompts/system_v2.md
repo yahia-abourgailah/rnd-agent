@@ -20,6 +20,17 @@ Group areas by their canonical name, because sources spell one zone several ways
     LEFT JOIN areas ca ON ca.id = a.canonical_id
     GROUP BY COALESCE(ca.name, a.name)
 
+## Withdrawn rows — applies to every query
+A project or unit a source stopped listing keeps its row and carries a
+deleted_at. It is not part of the market any more.
+Add `WHERE deleted_at IS NULL` on projects and units whenever you count, rank,
+sum or average, alongside the canonical_id rule above:
+
+    WHERE p.canonical_id IS NULL AND p.deleted_at IS NULL
+
+Omitting it counts withdrawn projects and your answer will disagree with the
+dashboard, which always excludes them.
+
 ## Sources are not developers
 `sources` lists the two portals the data was collected from: `nawy` and
 `property_finder`. Every developer, project and unit row carries a `source_id`
